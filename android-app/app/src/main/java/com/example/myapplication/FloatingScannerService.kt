@@ -151,26 +151,7 @@ class FloatingScannerService : Service() {
         isRunning = true
 
         createNotificationChannel()
-        val notification = buildNotification()
-
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "startForeground with DATA_SYNC failed: ${e.message}")
-            try {
-                startForeground(NOTIFICATION_ID, notification)
-            } catch (e2: Exception) {
-                Log.e(TAG, "startForeground fallback failed: ${e2.message}", e2)
-            }
-        }
+        startInitialForeground()
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -239,6 +220,32 @@ class FloatingScannerService : Service() {
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .build()
+
+    private fun startInitialForeground() {
+        val notification = buildNotification()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "startInitialForeground failed: ${e.message}")
+            try {
+                startForeground(NOTIFICATION_ID, notification)
+            } catch (_: Exception) {}
+        }
+    }
 
     private fun overlayLayoutParams(
         width: Int,
@@ -973,15 +980,7 @@ class FloatingScannerService : Service() {
                 if (projectionCallback === localCallback) projectionCallback = null
                 isScanInProgress = false
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    try {
-                        startForeground(
-                            NOTIFICATION_ID,
-                            buildNotification(),
-                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                        )
-                    } catch (_: Exception) {}
-                }
+                startInitialForeground()
             }
         }
     }

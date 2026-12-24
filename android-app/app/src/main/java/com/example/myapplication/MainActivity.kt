@@ -271,6 +271,7 @@ fun DeceptiGuardApp(
                             )
                         }
 
+                        val isSmsActive = permissionsGranted && ThreatRepository.masterProtectionOn && ThreatRepository.smsShieldOn
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(16.dp),
@@ -285,10 +286,10 @@ fun DeceptiGuardApp(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(if (ThreatRepository.masterProtectionOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                        .background(if (isSmsActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                 )
                                 Text(
-                                    text = if (ThreatRepository.masterProtectionOn) "Protected" else "Paused",
+                                    text = if (isSmsActive) "Protected" else "Action Needed",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

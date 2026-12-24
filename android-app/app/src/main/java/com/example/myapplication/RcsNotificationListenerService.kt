@@ -134,63 +134,18 @@ class RcsNotificationListenerService : NotificationListenerService() {
                     return@launch
                 }
 
-                // Deduplicate & block repeated duplicate messages against seen/blocked history
-                if (SmsReceiver.isDuplicateSeenMessage(appContext, sender, rawBody)) {
-                    Log.d(TAG, "Skipping notification: fingerprint matches seen/blocked history")
-                    return@launch
-                }
-                SmsReceiver.markMessageSeen(appContext, sender, rawBody)
-
-                val modality = "SMS"
-                val sanitized = PiiSanitizer.sanitize(rawBody)
-                val maskedSender = PiiSanitizer.maskSender(sender)
-                val titleWithSender = if (sanitized.isNotBlank()) "\"$sanitized\" \u200B[$maskedSender]" else "SMS from $maskedSender"
-
-                if (ThreatRepository.isWhitelisted(sender, sanitized)) {
-                    Log.d(TAG, "Notification is whitelisted.")
-                    ThreatRepository.recordAnalysis(
-                        sanitizedTitle = titleWithSender,
-                        modality = modality,
-                        score = 0,
-                        severity = "SAFE (Whitelisted)",
-                        reasons = listOf("Verified Safe by User (Trusted Sender / Whitelisted)"),
-                        sourceType = "AUTO",
-                        sender = sender,
-                        triggerOverlay = false
-                    )
-                    return@launch
-                }
-
-                ThreatRepository.incrementSmsIntercepted(appContext)
-                updateBackgroundShieldNotification(appContext)
-                Log.d(TAG, "Analyzing RCS/Chat notification ($modality)...")
-                val result = ThreatAnalyzer.analyze(sender, sanitized)
-                Log.d(TAG, "Analysis result for $modality: score=${result.score}, severity=${result.severity}")
-
-                ThreatRepository.recordAnalysis(
-                    sanitizedTitle = titleWithSender,
-                    modality = modality,
-                    score = result.score,
-                    severity = result.severity,
-                    reasons = result.reasons,
-                    sourceType = "MANUAL",
+                val processor = MessageProcessor()
+                processor.processMessage(
+                    context = appContext,
+                    receiverId = "RcsListener",
                     sender = sender,
-                    triggerOverlay = true
+                    rawBody = rawBody,
+                    modality = "SMS",
+                    sourceType = "AUTO",
+                    triggerInAppAlert = true
                 )
-
-                if (result.score >= ALERT_THRESHOLD) {
-                    val eventId = ThreatRepository.auditLogs.firstOrNull()?.id ?: 1
-                    showThreatNotification(
-                        context = appContext,
-                        maskedSender = maskedSender,
-                        severity = result.severity,
-                        score = result.score,
-                        reason = result.reasons.firstOrNull() ?: "Suspicious pattern detected",
-                        eventId = eventId
-                    )
-                }
             } catch (e: Exception) {
-                Log.e(TAG, "Notification processing failed: ${e.message}", e)
+                Log.e(TAG, "Notification processing exception: ${e.javaClass.simpleName}")
             }
         }
     }

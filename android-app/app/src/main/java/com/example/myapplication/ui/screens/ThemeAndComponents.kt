@@ -33,6 +33,7 @@ val AppHighRiskRed = Color(0xFFEF4444)
 
 fun colorForScore(score: Int, isOverride: Boolean = false): Color {
     if (isOverride) return AppSafeGreen
+    if (score < 0) return AppTextMuted
     return when (RiskBand.fromScore(score)) {
         RiskBand.CRITICAL, RiskBand.HIGH -> AppHighRiskRed
         RiskBand.MEDIUM, RiskBand.LOW -> AppSuspiciousAmber

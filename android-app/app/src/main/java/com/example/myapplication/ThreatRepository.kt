@@ -21,12 +21,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object ThreatRepository {
+    private val recordMutex = Mutex()
     private const val PREFS_NAME = "deceptiguard_prefs"
     private const val KEY_MASTER_ON = "master_protection_on"
     private const val KEY_SMS_SHIELD_ON = "sms_shield_on"
@@ -197,7 +201,7 @@ object ThreatRepository {
             whitelistedKeys.contains("HASH:$contentHash")
     }
 
-    fun recordAnalysis(
+    suspend fun recordAnalysis(
         sanitizedTitle: String,
         modality: String,
         score: Int,
@@ -205,52 +209,55 @@ object ThreatRepository {
         reasons: List<String>,
         sourceType: String,
         sender: String,
-        triggerOverlay: Boolean = false
-    ) {
-        val ctx = appContext
-        if (ctx != null && prefs == null) {
-            init(ctx)
-        }
-        val now = currentTimestamp()
-        val normalizedSource = if (sourceType.equals("AUTO", ignoreCase = true) || sourceType.equals("AUTO_SHIELD", ignoreCase = true)) {
-            "AUTO"
-        } else {
-            "MANUAL"
-        }
-        val whitelisted = isWhitelisted(sender, sanitizedTitle)
-        val effectiveScore = if (whitelisted) 0 else score.coerceIn(0, 100)
-        val effectiveSeverity = if (whitelisted) "SAFE (Whitelisted)" else severity
-        val effectiveReasons = if (whitelisted) {
-            listOf("Verified Safe by User (Trusted Sender / Whitelisted)")
-        } else {
-            reasons
-        }
-        val contentHash = PiiSanitizer.computeHash("$modality|$normalizedSource|${sanitizedTitle.trim().lowercase()}")
-
-        val currentList = auditLogs.toMutableList()
-        val existingIndex = currentList.indexOfFirst { it.contentHash == contentHash }
-        val updatedEvent: ThreatEvent
-
-        if (existingIndex >= 0) {
-            val existing = currentList.removeAt(existingIndex)
-            val finalScore = if (existing.isUserOverride) 0 else effectiveScore
-            val finalSeverity = if (existing.isUserOverride) "SAFE (User Override)" else effectiveSeverity
-            val finalReasons = if (existing.isUserOverride) {
-                listOf("Verified Safe by User (Trusted Sender / Whitelisted)")
-            } else {
-                effectiveReasons
+        triggerOverlay: Boolean = false,
+        triggerInAppAlert: Boolean = false
+    ): Int = recordMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val ctx = appContext
+            if (ctx != null && prefs == null) {
+                init(ctx)
             }
-            updatedEvent = existing.copy(
-                title = sanitizedTitle,
-                score = finalScore,
-                severity = finalSeverity,
-                reasons = finalReasons,
-                time = now,
-                occurrenceCount = existing.occurrenceCount + 1
-            )
-            currentList.add(0, updatedEvent)
-            dao?.let { dbDao ->
-                ioScope.launch {
+            val now = currentTimestamp()
+            val normalizedSource = if (sourceType.equals("AUTO", ignoreCase = true) || sourceType.equals("AUTO_SHIELD", ignoreCase = true)) {
+                "AUTO"
+            } else {
+                "MANUAL"
+            }
+            val isNotChecked = score < 0 || severity.equals("NOT_CHECKED", ignoreCase = true)
+            val whitelisted = !isNotChecked && isWhitelisted(sender, sanitizedTitle)
+            val effectiveScore = if (whitelisted) 0 else if (isNotChecked) -1 else score.coerceIn(0, 100)
+            val effectiveSeverity = if (whitelisted) "SAFE (Whitelisted)" else if (isNotChecked) "NOT_CHECKED" else severity
+            val effectiveReasons = if (whitelisted) {
+                listOf("Verified Safe by User (Trusted Sender / Whitelisted)")
+            } else if (isNotChecked) {
+                if (reasons.isNotEmpty()) reasons else listOf("Analysis failed after retries")
+            } else {
+                reasons
+            }
+            val contentHash = PiiSanitizer.computeHash("$modality|$normalizedSource|${sanitizedTitle.trim().lowercase()}")
+
+            val currentList = auditLogs.toMutableList()
+            val existingIndex = currentList.indexOfFirst { it.contentHash == contentHash }
+            val updatedEvent: ThreatEvent
+
+            if (existingIndex >= 0) {
+                val existing = currentList.removeAt(existingIndex)
+                val finalScore = if (existing.isUserOverride) 0 else effectiveScore
+                val finalSeverity = if (existing.isUserOverride) "SAFE (User Override)" else effectiveSeverity
+                val finalReasons = if (existing.isUserOverride) {
+                    listOf("Verified Safe by User (Trusted Sender / Whitelisted)")
+                } else {
+                    effectiveReasons
+                }
+                updatedEvent = existing.copy(
+                    title = sanitizedTitle,
+                    score = finalScore,
+                    severity = finalSeverity,
+                    reasons = finalReasons,
+                    time = now,
+                    occurrenceCount = existing.occurrenceCount + 1
+                )
+                dao?.let { dbDao ->
                     try {
                         dbDao.updateByHash(
                             contentHash = updatedEvent.contentHash,
@@ -264,28 +271,27 @@ object ThreatRepository {
                         )
                         android.util.Log.d("ThreatRepository", "Room DB updated event: hash=${updatedEvent.contentHash}, score=${updatedEvent.score}, count=${updatedEvent.occurrenceCount}")
                     } catch (e: Exception) {
-                        android.util.Log.e("ThreatRepository", "Failed to update Room DB event: ${e.message}", e)
+                        android.util.Log.e("ThreatRepository", "Failed to update Room DB event: ${e.javaClass.simpleName}")
+                        throw e
                     }
                 }
-            }
-        } else {
-            updatedEvent = ThreatEvent(
-                id = nextEventId++,
-                contentHash = contentHash,
-                title = sanitizedTitle,
-                modality = modality,
-                score = effectiveScore,
-                severity = effectiveSeverity,
-                reasons = effectiveReasons,
-                time = now,
-                sourceType = normalizedSource,
-                sender = sender,
-                occurrenceCount = 1,
-                isUserOverride = whitelisted
-            )
-            currentList.add(0, updatedEvent)
-            dao?.let { dbDao ->
-                ioScope.launch {
+                currentList.add(0, updatedEvent)
+            } else {
+                updatedEvent = ThreatEvent(
+                    id = nextEventId++,
+                    contentHash = contentHash,
+                    title = sanitizedTitle,
+                    modality = modality,
+                    score = effectiveScore,
+                    severity = effectiveSeverity,
+                    reasons = effectiveReasons,
+                    time = now,
+                    sourceType = normalizedSource,
+                    sender = sender,
+                    occurrenceCount = 1,
+                    isUserOverride = whitelisted
+                )
+                dao?.let { dbDao ->
                     try {
                         dbDao.insertIgnore(
                             ThreatEventEntity(
@@ -304,19 +310,24 @@ object ThreatRepository {
                         )
                         android.util.Log.d("ThreatRepository", "Room DB inserted new event: hash=${updatedEvent.contentHash}, score=${updatedEvent.score}")
                     } catch (e: Exception) {
-                        android.util.Log.e("ThreatRepository", "Failed to insert Room DB event: ${e.message}", e)
+                        android.util.Log.e("ThreatRepository", "Failed to insert Room DB event: ${e.javaClass.simpleName}")
+                        throw e
                     }
                 }
+                currentList.add(0, updatedEvent)
             }
-        }
 
-        auditLogs = currentList
-        _eventsFlow.value = currentList
-        recalculateCounts(currentList)
-        if (triggerOverlay && !updatedEvent.isUserOverride && updatedEvent.score >= 80 && normalizedSource == "MANUAL") {
-            activeAlert = updatedEvent
+            withContext(Dispatchers.Main) {
+                auditLogs = currentList
+                _eventsFlow.value = currentList
+                recalculateCounts(currentList)
+                if (triggerOverlay && !updatedEvent.isUserOverride && (updatedEvent.score >= 80 || updatedEvent.score < 0) && (normalizedSource == "MANUAL" || triggerInAppAlert)) {
+                    activeAlert = updatedEvent
+                }
+            }
+            persistPrefs()
+            return@withContext updatedEvent.id
         }
-        persistPrefs()
     }
 
     fun reportFalsePositive(event: ThreatEvent) {
@@ -410,19 +421,7 @@ object ThreatRepository {
         SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 
     private fun syncForegroundService(context: Context) {
-        val serviceIntent = Intent(context, ShieldForegroundService::class.java)
-        if (masterProtectionOn && smsShieldOn) {
-            serviceIntent.putExtra(ShieldForegroundService.EXTRA_COUNT, totalSmsIntercepted)
-            try {
-                ContextCompat.startForegroundService(context, serviceIntent)
-            } catch (_: Exception) {
-            }
-        } else {
-            try {
-                context.stopService(serviceIntent)
-            } catch (_: Exception) {
-            }
-        }
+        // No-op: ShieldForegroundService has been removed for Task 2.
     }
 
     private fun persistPrefs() {

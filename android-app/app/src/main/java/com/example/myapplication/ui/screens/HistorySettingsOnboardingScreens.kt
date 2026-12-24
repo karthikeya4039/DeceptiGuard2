@@ -535,7 +535,7 @@ fun HistoryListItemCard(
             }
 
             CalmBadge(
-                text = if (event.isUserOverride) "SAFE" else event.severity,
+                text = if (event.isUserOverride) "SAFE" else if (event.score < 0 || event.severity == "NOT_CHECKED") "NOT CHECKED" else event.severity,
                 containerColor = badgeColor.copy(alpha = 0.12f),
                 contentColor = badgeColor
             )

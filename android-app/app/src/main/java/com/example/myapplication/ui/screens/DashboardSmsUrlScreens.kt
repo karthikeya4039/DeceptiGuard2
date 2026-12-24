@@ -164,14 +164,15 @@ fun DashboardScreen(
                                 )
                             }
                             Column {
+                                val isSmsActive = permissionsGranted && ThreatRepository.masterProtectionOn && ThreatRepository.smsShieldOn
                                 Text(
-                                    text = if (ThreatRepository.masterProtectionOn) "You're protected" else "Protection is paused",
+                                    text = if (isSmsActive) "SMS protection active" else if (!permissionsGranted) "SMS Permission Required" else "Protection is paused",
                                     color = Color.White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (ThreatRepository.masterProtectionOn) "Real-time AI Shield active" else "Shield services currently disabled",
+                                    text = if (isSmsActive) "Real-time on-device scam detection" else if (!permissionsGranted) "Grant SMS permission to enable protection" else "Protection toggle disabled",
                                     color = Color(0xFF94A3B8),
                                     fontSize = 12.sp
                                 )
@@ -773,6 +774,7 @@ fun UrlAnatomyCard(item: LinkScanItem) {
     var isEvidenceExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -932,16 +934,22 @@ fun UrlAnatomyCard(item: LinkScanItem) {
 
                 OutlinedButton(
                     onClick = {
-                        ThreatRepository.recordAnalysis(
-                            sanitizedTitle = item.url,
-                            modality = "URL",
-                            score = 0,
-                            severity = "SAFE (Override)",
-                            reasons = listOf("Verified Safe by User (Whitelisted)"),
-                            sourceType = "MANUAL",
-                            sender = "LinkGuard"
-                        )
-                        Toast.makeText(context, "Marked as safe in whitelist", Toast.LENGTH_SHORT).show()
+                        scope.launch(Dispatchers.IO) {
+                            try {
+                                ThreatRepository.recordAnalysis(
+                                    sanitizedTitle = item.url,
+                                    modality = "URL",
+                                    score = 0,
+                                    severity = "SAFE (Override)",
+                                    reasons = listOf("Verified Safe by User (Whitelisted)"),
+                                    sourceType = "MANUAL",
+                                    sender = "LinkGuard"
+                                )
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, "Marked as safe in whitelist", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (_: Exception) {}
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(8.dp),
@@ -1368,7 +1376,7 @@ fun RecentActivityItem(event: ThreatEvent) {
                 )
                 Text("${event.sender} • ${event.modality}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CalmBadge(text = if (event.isUserOverride) "Safe" else "${event.score}", containerColor = c.copy(alpha = 0.12f), contentColor = c)
+            CalmBadge(text = if (event.isUserOverride) "Safe" else if (event.score < 0 || event.severity == "NOT_CHECKED") "Not checked" else "${event.score}", containerColor = c.copy(alpha = 0.12f), contentColor = c)
         }
     }
 }

@@ -67,63 +67,18 @@ open class SmsReceiver : BroadcastReceiver() {
                 }
 
 
-                if (isDuplicateSeenMessage(appContext, sender, rawBody)) {
-                    Log.d(TAG, "Skipped duplicate message: fingerprint matches seen/blocked history")
-                    return@launch
-                }
-                markMessageSeen(appContext, sender, rawBody)
-
-                Log.d(TAG, "Incoming SMS captured")
-                ThreatRepository.incrementSmsIntercepted(appContext)
-                updateBackgroundShieldNotification(appContext)
-
-                val sanitized = PiiSanitizer.sanitize(rawBody)
-                val maskedSender = PiiSanitizer.maskSender(sender)
-                val titleWithSender = if (sanitized.isNotBlank()) "\"$sanitized\" \u200B[$maskedSender]" else "SMS from $maskedSender"
-
-                if (ThreatRepository.isWhitelisted(sender, sanitized)) {
-                    Log.d(TAG, "Sender/Message is whitelisted. Recording safe analysis in Room DB.")
-                    ThreatRepository.recordAnalysis(
-                        sanitizedTitle = titleWithSender,
-                        modality = "SMS",
-                        score = 0,
-                        severity = "SAFE (Whitelisted)",
-                        reasons = listOf("Verified Safe by User (Trusted Sender / Whitelisted)"),
-                        sourceType = "AUTO",
-                        sender = sender,
-                        triggerOverlay = false
-                    )
-                    return@launch
-                }
-
-                val result = ThreatAnalyzer.analyze(sender, sanitized)
-                Log.d(TAG, "SMS analysis complete. score=${result.score}, severity=${result.severity}")
-
-                ThreatRepository.recordAnalysis(
-                    sanitizedTitle = titleWithSender,
-                    modality = "SMS",
-                    score = result.score,
-                    severity = result.severity,
-                    reasons = result.reasons,
-                    sourceType = "AUTO",
+                val processor = MessageProcessor()
+                processor.processMessage(
+                    context = appContext,
+                    receiverId = "SmsReceiver",
                     sender = sender,
-                    triggerOverlay = true
+                    rawBody = rawBody,
+                    modality = "SMS",
+                    sourceType = "AUTO",
+                    triggerInAppAlert = false
                 )
-
-                if (result.score >= ALERT_THRESHOLD) {
-                    Log.d(TAG, "High-risk threat detected (score=${result.score} >= $ALERT_THRESHOLD). Triggering danger warning notification.")
-                    val eventId = ThreatRepository.auditLogs.firstOrNull()?.id ?: 1
-                    showThreatNotification(
-                        context = appContext,
-                        maskedSender = maskedSender,
-                        severity = result.severity,
-                        score = result.score,
-                        reason = result.reasons.firstOrNull() ?: "Suspicious pattern detected",
-                        eventId = eventId
-                    )
-                }
             } catch (e: Throwable) {
-                Log.e(TAG, "SMS processing failed: ${e.message}", e)
+                Log.e(TAG, "SMS processing exception: ${e.javaClass.simpleName}")
             } finally {
                 pendingResult.finish()
             }
@@ -173,8 +128,9 @@ open class SmsReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val plainReason = plainLanguageReason(reason)
+        val plainReason = if (score < 0 || severity == "NOT_CHECKED") "New message not checked (analysis failed after retries)" else plainLanguageReason(reason)
         val titleText = when {
+            score < 0 || severity == "NOT_CHECKED" -> "New message not checked from $maskedSender"
             score >= 90 -> "Critical ($severity) scam message from $maskedSender"
             score >= 80 -> "Likely ($severity) scam message from $maskedSender"
             else -> "Suspicious link detected from $maskedSender"
@@ -199,48 +155,19 @@ open class SmsReceiver : BroadcastReceiver() {
         private const val TAG = "DeceptiGuardSms"
         const val TEST_ACTION = "com.example.myapplication.TEST_SMS_RECEIVED"
         const val ALERT_THRESHOLD = 50
-        private const val DEDUP_WINDOW_MS = 1500L
 
-        private val recentSmsMap = ConcurrentHashMap<String, Long>()
         private val recentNotifyMap = ConcurrentHashMap<Int, Long>()
-        private val seenFingerprintsSet = ConcurrentHashMap.newKeySet<String>()
 
-        fun isSmsRecentlyProcessed(sender: String, rawBody: String): Boolean {
-            val key = "$sender|$rawBody"
-            val now = System.currentTimeMillis()
-            val lastSeen = recentSmsMap[key]
-            return lastSeen != null && (now - lastSeen) < 10000L
-        }
-
-        fun isDuplicateSeenMessage(context: Context, sender: String, rawBody: String): Boolean {
-            val fingerprint = PiiSanitizer.computeHash("${sender.trim().lowercase()}|${rawBody.trim().lowercase()}")
-            if (seenFingerprintsSet.contains(fingerprint)) return true
-            val sp = context.getSharedPreferences("seen_fingerprints_prefs", Context.MODE_PRIVATE)
-            val storedSet = sp.getStringSet("seen_hashes", null)
-            if (storedSet != null && storedSet.contains(fingerprint)) {
-                seenFingerprintsSet.add(fingerprint)
-                return true
-            }
-            return false
-        }
-
-        fun markMessageSeen(context: Context, sender: String, rawBody: String) {
-            val fingerprint = PiiSanitizer.computeHash("${sender.trim().lowercase()}|${rawBody.trim().lowercase()}")
-            seenFingerprintsSet.add(fingerprint)
-            if (seenFingerprintsSet.size > 300) {
-                seenFingerprintsSet.clear()
-            }
-            try {
-                val sp = context.getSharedPreferences("seen_fingerprints_prefs", Context.MODE_PRIVATE)
-                val current = (sp.getStringSet("seen_hashes", null) ?: emptySet()).toMutableSet()
-                current.add(fingerprint)
-                if (current.size > 300) {
-                    val trimmed = current.toList().takeLast(200).toSet()
-                    sp.edit().putStringSet("seen_hashes", trimmed).apply()
-                } else {
-                    sp.edit().putStringSet("seen_hashes", current).apply()
-                }
-            } catch (_: Exception) {}
+        fun showThreatNotificationHelper(
+            context: Context,
+            maskedSender: String,
+            severity: String,
+            score: Int,
+            reason: String,
+            eventId: Int
+        ) {
+            val instance = SmsReceiver()
+            instance.showThreatNotification(context, maskedSender, severity, score, reason, eventId)
         }
     }
 }
