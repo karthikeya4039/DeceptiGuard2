@@ -101,6 +101,7 @@ fun DeceptiGuardApp(
     var pendingSharedUrl by remember { mutableStateOf("") }
     var pendingSharedSms by remember { mutableStateOf("") }
     var pendingSharedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingSharedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var showOnboarding by remember { mutableStateOf(!ThreatRepository.onboardingCompleted) }
     var selectedEventDetail by remember { mutableStateOf<ThreatEvent?>(null) }
     var showWhitelistConfirm by remember { mutableStateOf<ThreatEvent?>(null) }
@@ -196,6 +197,19 @@ fun DeceptiGuardApp(
                     if (uri != null) {
                         pendingSharedImageUri = uri
                         selectedTab = 2 // Lens
+                    }
+                }
+                act.type?.startsWith("audio/") == true -> {
+                    val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        act.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        act.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+                    }
+                    if (uri != null) {
+                        pendingSharedAudioUri = uri
+                        selectedTab = 1
+                        scanSubTab = 3 // Call Guard subtab
                     }
                 }
                 act.type == "text/plain" -> {
@@ -367,7 +381,9 @@ fun DeceptiGuardApp(
                     pendingSharedSms = pendingSharedSms,
                     onConsumePendingSms = { pendingSharedSms = "" },
                     pendingSharedUrl = pendingSharedUrl,
-                    onConsumePendingUrl = { pendingSharedUrl = "" }
+                    onConsumePendingUrl = { pendingSharedUrl = "" },
+                    pendingSharedAudioUri = pendingSharedAudioUri,
+                    onConsumePendingAudioUri = { pendingSharedAudioUri = null }
                 )
                 2 -> ImageQrScannerScreen(
                     sharedImageUri = pendingSharedImageUri,

@@ -499,7 +499,9 @@ fun ScanHubScreen(
     pendingSharedSms: String = "",
     onConsumePendingSms: () -> Unit = {},
     pendingSharedUrl: String = "",
-    onConsumePendingUrl: () -> Unit = {}
+    onConsumePendingUrl: () -> Unit = {},
+    pendingSharedAudioUri: Uri? = null,
+    onConsumePendingAudioUri: () -> Unit = {}
 ) {
     var subTab by remember { mutableIntStateOf(initialSubTab) }
 
@@ -544,7 +546,7 @@ fun ScanHubScreen(
                 0 -> UrlScreen(sharedUrl = pendingSharedUrl, onConsumeSharedUrl = onConsumePendingUrl)
                 1 -> SmsScreen(initialText = pendingSharedSms, onConsumeInitialText = onConsumePendingSms)
                 2 -> ImageQrScannerScreen()
-                else -> VoiceCallGuardScreen()
+                else -> VoiceCallGuardScreen(sharedAudioUri = pendingSharedAudioUri, onConsumeSharedAudioUri = onConsumePendingAudioUri)
             }
         }
     }

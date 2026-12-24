@@ -1,15 +1,61 @@
 from __future__ import annotations
 
+import asyncio
 import ipaddress
+import logging
 import re
+import tempfile
+from contextlib import asynccontextmanager
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from pathlib import Path
+from typing import Any, AsyncIterator
 from urllib.parse import parse_qs, urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, model_validator
 
-app = FastAPI(title="DeceptiGuard Threat Intelligence API", version="2.2.0")
+from ml.call_transcription import (
+    AudioTranscriptionError,
+    AudioTranscriptionResult,
+    STTUnavailableError,
+    load_model as load_whisper_model,
+    transcribe_audio,
+)
+
+hybrid_engine: Any = None
+
+
+def _create_hybrid_engine() -> Any:
+    from ml.hybrid_engine import HybridFraudEngine
+
+    return HybridFraudEngine()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    global hybrid_engine
+
+    try:
+        hybrid_engine = await asyncio.to_thread(_create_hybrid_engine)
+    except Exception:
+        hybrid_engine = None
+        logging.getLogger(__name__).exception(
+            "Could not initialize hybrid fraud engine; using deterministic analysis"
+        )
+
+    await asyncio.to_thread(load_whisper_model)
+    yield
+
+
+app = FastAPI(
+    title="DeceptiGuard Threat Intelligence API",
+    version="2.2.0",
+    lifespan=lifespan,
+)
+
+NO_CLEAR_SPEECH_MESSAGE = (
+    "No clear speech detected — audio appears to be music or background noise"
+)
 
 
 class SmsAnalyzeRequest(BaseModel):
@@ -53,6 +99,18 @@ class ThreatAnalysisResponse(BaseModel):
     normalized_target: str | None = None
 
 
+class TextThreatAnalysisResponse(ThreatAnalysisResponse):
+    action: str | None = None
+    supervised_prob: float | None = Field(default=None, ge=0, le=1)
+    anomaly_flag: bool | None = None
+    model_version: str | None = None
+
+
+class CallRecordingAnalysisResponse(TextThreatAnalysisResponse):
+    transcript: str
+    caller_label: str | None = None
+
+
 SHORTENERS = {
     "bit.ly",
     "tinyurl.com",
@@ -84,6 +142,17 @@ HIGH_RISK_TLDS = {
     ".work",
     ".support",
     ".rest",
+}
+
+MAX_CALL_RECORDING_BYTES = 25 * 1024 * 1024
+ALLOWED_AUDIO_MIME_TYPES = {
+    ".aac": {"audio/aac", "audio/aacp"},
+    ".flac": {"audio/flac", "audio/x-flac"},
+    ".m4a": {"audio/mp4", "audio/x-m4a"},
+    ".mp3": {"audio/mpeg", "audio/mp3"},
+    ".ogg": {"audio/ogg", "application/ogg"},
+    ".wav": {"audio/wav", "audio/x-wav", "audio/vnd.wave"},
+    ".webm": {"audio/webm"},
 }
 
 BRAND_KEYWORDS = {
@@ -528,6 +597,27 @@ def _analyze_text_payload(text: str) -> ThreatAnalysisResponse:
     return _make_response(clamped, reasons, signals, target)
 
 
+def _score_with_hybrid_ml(
+    text: str,
+    heuristic_score: int,
+    heuristic_reasons: list[str],
+    channel: str | None = None,
+) -> tuple[int, list[str], dict[str, Any] | None]:
+    score = min(100, max(0, int(heuristic_score)))
+    reasons = list(dict.fromkeys(heuristic_reasons))
+    if hybrid_engine is None:
+        return score, reasons, None
+
+    prediction_text = f"{channel}: {text}" if channel else text
+    prediction = hybrid_engine.predict(prediction_text)
+    ml_score = min(100, max(0, int(prediction["risk_score"])))
+    merged_reasons = list(dict.fromkeys([*reasons, *prediction["reasons"]]))
+    # Keep borderline model scores from raising deterministic safe classifications.
+    if ml_score >= 70:
+        score = max(score, ml_score)
+    return score, merged_reasons, prediction
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "deceptiguard-backend", "version": "2.2.0"}
@@ -542,14 +632,49 @@ def root() -> dict[str, str]:
 def analyze_sms(payload: SmsAnalyzeRequest) -> ThreatAnalysisResponse:
     if not payload.message.strip():
         raise HTTPException(status_code=400, detail="Message must not be empty")
-    return _analyze_text_payload(payload.message)
+    heuristic = _analyze_text_payload(payload.message)
+    score, reasons, _ = _score_with_hybrid_ml(
+        payload.message,
+        heuristic.score,
+        heuristic.reasons,
+    )
+    return _make_response(
+        score,
+        reasons,
+        heuristic.signals,
+        heuristic.normalized_target,
+    )
 
 
-@app.post("/analyze/text", response_model=ThreatAnalysisResponse)
-def analyze_text(payload: TextAnalyzeRequest) -> ThreatAnalysisResponse:
+@app.post(
+    "/analyze/text",
+    response_model=TextThreatAnalysisResponse,
+    response_model_exclude_unset=True,
+)
+def analyze_text(payload: TextAnalyzeRequest) -> TextThreatAnalysisResponse:
     if not payload.text.strip():
         raise HTTPException(status_code=400, detail="Text must not be empty")
-    return _analyze_text_payload(payload.text)
+    heuristic = _analyze_text_payload(payload.text)
+    score, reasons, prediction = _score_with_hybrid_ml(
+        payload.text,
+        heuristic.score,
+        heuristic.reasons,
+    )
+    response = _make_response(
+        score,
+        reasons,
+        heuristic.signals,
+        heuristic.normalized_target,
+    )
+    if prediction is None:
+        return TextThreatAnalysisResponse(**response.model_dump())
+    return TextThreatAnalysisResponse(
+        **response.model_dump(),
+        action=prediction["action"],
+        supervised_prob=prediction["supervised_prob"],
+        anomaly_flag=prediction["anomaly_flag"],
+        model_version=prediction["model_version"],
+    )
 
 
 @app.post("/analyze/link", response_model=ThreatAnalysisResponse)
@@ -557,6 +682,11 @@ def analyze_link(payload: LinkAnalyzeRequest) -> ThreatAnalysisResponse:
     if not payload.url.strip():
         raise HTTPException(status_code=400, detail="URL must not be empty")
     score, reasons, signals, normalized = _score_url(payload.url)
+    score, reasons, _ = _score_with_hybrid_ml(
+        normalized or payload.url,
+        score,
+        reasons,
+    )
     return _make_response(score, reasons, signals, normalized or None)
 
 
@@ -569,10 +699,152 @@ def analyze_qr(payload: QrAnalyzeRequest) -> ThreatAnalysisResponse:
     lower = raw.lower()
     if lower.startswith("upi://"):
         score, reasons, signals, normalized = _score_upi_uri(raw)
+        score, reasons, _ = _score_with_hybrid_ml(raw, score, reasons)
         return _make_response(score, reasons, signals, normalized or None)
 
     if lower.startswith(("http://", "https://", "www.")):
         score, reasons, signals, normalized = _score_url(raw)
+        score, reasons, _ = _score_with_hybrid_ml(
+            normalized or raw,
+            score,
+            reasons,
+        )
         return _make_response(score, reasons, signals, normalized or None)
 
-    return _analyze_text_payload(raw)
+    heuristic = _analyze_text_payload(raw)
+    score, reasons, _ = _score_with_hybrid_ml(
+        raw,
+        heuristic.score,
+        heuristic.reasons,
+    )
+    return _make_response(
+        score,
+        reasons,
+        heuristic.signals,
+        heuristic.normalized_target,
+    )
+
+
+@app.post(
+    "/analyze/call-recording",
+    response_model=CallRecordingAnalysisResponse,
+    response_model_exclude_unset=True,
+)
+async def analyze_call_recording(
+    file: UploadFile = File(...),
+    caller_label: str | None = Form(default=None, max_length=128),
+) -> CallRecordingAnalysisResponse:
+    suffix = Path(file.filename or "").suffix.lower()
+    content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    if suffix not in ALLOWED_AUDIO_MIME_TYPES:
+        raise HTTPException(status_code=415, detail="Unsupported audio file extension")
+    if content_type not in ALLOWED_AUDIO_MIME_TYPES[suffix]:
+        raise HTTPException(status_code=415, detail="Unsupported audio MIME type")
+
+    temp_path: Path | None = None
+    try:
+        total_bytes = 0
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            suffix=suffix,
+            delete=False,
+        ) as temp_file:
+            temp_path = Path(temp_file.name)
+            while True:
+                chunk = await file.read(64 * 1024)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_CALL_RECORDING_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Audio file exceeds the 25 MB limit",
+                    )
+                temp_file.write(chunk)
+
+        if total_bytes == 0:
+            raise HTTPException(status_code=400, detail="Audio file must not be empty")
+
+        try:
+            transcript = await asyncio.to_thread(transcribe_audio, temp_path)
+        except STTUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except AudioTranscriptionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            logging.getLogger(__name__).exception("Call recording transcription failed")
+            raise HTTPException(
+                status_code=502,
+                detail="Could not transcribe the uploaded call recording",
+            ) from exc
+
+        if isinstance(transcript, AudioTranscriptionResult):
+            if not transcript.has_clear_speech:
+                response = _make_response(
+                    0,
+                    [NO_CLEAR_SPEECH_MESSAGE],
+                    {"speech_detected": 0, "non_speech_audio": 1},
+                )
+                return CallRecordingAnalysisResponse(
+                    **response.model_dump(),
+                    transcript="",
+                    caller_label=caller_label,
+                )
+            transcript = transcript.transcript
+
+        transcript = transcript.strip()
+        if not transcript:
+            response = _make_response(
+                0,
+                [NO_CLEAR_SPEECH_MESSAGE],
+                {"speech_detected": 0, "non_speech_audio": 1},
+            )
+            return CallRecordingAnalysisResponse(
+                **response.model_dump(),
+                transcript="",
+                caller_label=caller_label,
+            )
+
+        caller_context = (
+            f" Caller label: {caller_label.strip()}."
+            if caller_label and caller_label.strip()
+            else ""
+        )
+        analysis_text = f"{transcript}{caller_context}"
+        heuristic = _analyze_text_payload(analysis_text)
+        score, reasons, prediction = await asyncio.to_thread(
+            _score_with_hybrid_ml,
+            analysis_text,
+            heuristic.score,
+            heuristic.reasons,
+            channel="call",
+        )
+        response = _make_response(
+            score,
+            reasons,
+            heuristic.signals,
+            heuristic.normalized_target,
+        )
+        metadata = {}
+        if prediction is not None:
+            metadata = {
+                "action": prediction["action"],
+                "supervised_prob": prediction["supervised_prob"],
+                "anomaly_flag": prediction["anomaly_flag"],
+                "model_version": prediction["model_version"],
+            }
+        return CallRecordingAnalysisResponse(
+            **response.model_dump(),
+            transcript=transcript,
+            caller_label=caller_label,
+            **metadata,
+        )
+    finally:
+        if temp_path is not None:
+            try:
+                temp_path.unlink(missing_ok=True)
+            except OSError:
+                logging.getLogger(__name__).exception(
+                    "Could not remove temporary call recording"
+                )
+        await file.close()
