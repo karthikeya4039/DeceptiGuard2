@@ -697,7 +697,7 @@ class FloatingScannerService : Service() {
 
         serviceScope.launch(Dispatchers.IO) {
             ThreatRepository.init(this@FloatingScannerService)
-            val res = ThreatAnalyzer.analyzeLink(ThreatRepository.backendUrl, found)
+            val res = ThreatAnalyzer.analyzeLink(found)
             val scanResult = ImageScanResult(
                 ocrText = found,
                 sanitizedText = found,

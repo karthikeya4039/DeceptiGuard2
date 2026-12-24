@@ -113,7 +113,6 @@ fun DashboardScreen(
         )
         val blocked = repoBlocked.coerceAtMost(checked)
         val highRisk = repoHighRisk.coerceAtMost(blocked)
-        android.util.Log.d("DG_SMS_TRACE", "[DashboardScreen] 9. Dashboard metrics updated: auditLogs=${auditLogs.size}, totalChecked=$checked, blocked=$blocked, highRisk=$highRisk")
         Triple(checked, blocked, highRisk)
     }
 
@@ -585,7 +584,7 @@ fun UrlScreen(
             isScanning = true
             scope.launch(Dispatchers.IO) {
                 try {
-                    val res = ThreatAnalyzer.analyzeLink(ThreatRepository.backendUrl, extracted)
+                    val res = ThreatAnalyzer.analyzeLink(extracted)
                     ThreatRepository.recordAnalysis(
                         sanitizedTitle = extracted,
                         modality = "URL",
@@ -680,11 +679,10 @@ fun UrlScreen(
                         if (urlInput.isBlank() || isScanning) return@CalmButton
                         isScanning = true
                         val links = PiiSanitizer.extractUrls(urlInput).ifEmpty { listOf(urlInput.trim()) }
-                        val baseUrl = ThreatRepository.backendUrl
                         scope.launch(Dispatchers.IO) {
                             try {
                                 val scanned = links.map { link ->
-                                    val r = ThreatAnalyzer.analyzeLink(baseUrl, link)
+                                    val r = ThreatAnalyzer.analyzeLink(link)
                                     ThreatRepository.recordAnalysis(
                                         sanitizedTitle = link,
                                         modality = "URL",
@@ -1109,12 +1107,11 @@ fun SmsScreen(
                         if (inputText.isBlank() || isScanning) return@CalmButton
                         isScanning = true
                         val linksInText = PiiSanitizer.extractUrls(inputText)
-                        val baseUrl = ThreatRepository.backendUrl
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val res = ThreatAnalyzer.analyze(baseUrl, "InAppScanner", sanitizedPreview)
+                                val res = ThreatAnalyzer.analyze("InAppScanner", sanitizedPreview)
                                 val perLink = linksInText.map { link ->
-                                    val lRes = ThreatAnalyzer.analyzeLink(baseUrl, link)
+                                    val lRes = ThreatAnalyzer.analyzeLink(link)
                                     LinkScanItem(link, lRes.score, lRes.severity, lRes.reasons, lRes.offline)
                                 }
                                 ThreatRepository.recordAnalysis(

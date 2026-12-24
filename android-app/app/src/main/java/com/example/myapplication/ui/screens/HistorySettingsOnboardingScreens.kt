@@ -117,7 +117,6 @@ fun HistoryScreen(
 
                 matchesSearch && matchesFilter
             }
-            android.util.Log.d("DG_SMS_TRACE", "[HistoryScreen] 7. filteredEventsState updated: count=${filtered.size}")
             filtered
         }
     }
@@ -126,7 +125,6 @@ fun HistoryScreen(
     val groupedEventsState = produceState<Map<String, List<ThreatEvent>>>(initialValue = emptyMap(), filteredEvents) {
         value = withContext(Dispatchers.Default) {
             val grouped = groupEventsByDay(filteredEvents)
-            android.util.Log.d("DG_SMS_TRACE", "[HistoryScreen] 8. groupedEventsState updated: keys=${grouped.keys}, totalEvents=${grouped.values.sumOf { it.size }}")
             grouped
         }
     }
@@ -556,12 +554,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var endpointText by remember(ThreatRepository.backendUrl) { mutableStateOf(ThreatRepository.backendUrl) }
-    var savedBanner by remember { mutableStateOf(false) }
-    var backendStatus by remember { mutableStateOf("Checking reachability...") }
-    var isTestingConnection by remember { mutableStateOf(false) }
-
-    var isAdvancedExpanded by remember { mutableStateOf(false) }
     var versionTapCount by remember { mutableIntStateOf(0) }
     var isDeveloperUnlocked by remember { mutableStateOf(false) }
 
@@ -587,34 +579,6 @@ fun SettingsScreen(
         }
     }
 
-    LaunchedEffect(ThreatRepository.backendUrl) {
-        withContext(Dispatchers.IO) {
-            var connected = false
-            val targetUrl = ThreatRepository.backendUrl.trimEnd('/')
-            val endpoints = listOf("/health", "/")
-            for (ep in endpoints) {
-                try {
-                    val url = java.net.URL("$targetUrl$ep")
-                    val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
-                        connectTimeout = 1200
-                        readTimeout = 1200
-                        requestMethod = "GET"
-                    }
-                    val code = conn.responseCode
-                    conn.disconnect()
-                    if (code in 200..399) {
-                        connected = true
-                        break
-                    }
-                } catch (_: Exception) {}
-            }
-            val statusStr = if (connected) "🟢 Connected (FastAPI Server Online)" else "🟡 On-Device Fallback (Server Unreachable)"
-            withContext(Dispatchers.Main) {
-                backendStatus = statusStr
-            }
-        }
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -633,7 +597,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = AppBorderSubtle)
                 ToggleRow(
                     title = "SMS Shield",
-                    subtitle = "Score incoming SMS and fallback to on-device rules",
+                    subtitle = "Score incoming SMS on your device",
                     checked = ThreatRepository.smsShieldOn,
                     onCheckedChange = { scope.launch(Dispatchers.IO) { ThreatRepository.setSmsShield(context, it) } }
                 )
@@ -802,13 +766,13 @@ fun SettingsScreen(
         item(key = "privacy_info", contentType = "settings_group") {
             GroupCard(icon = Icons.Default.Security, title = "Privacy & On-Device Redaction") {
                 Text(
-                    text = "What Leaves Your Phone:",
+                    text = "Your Data Stays Here:",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     color = AppTextDark
                 )
                 Text(
-                    text = "Phone numbers, OTPs, PAN/Aadhaar IDs, and UPI IDs are redacted locally on your device before network analysis. Incoming URLs are preserved for phishing domain inspection.",
+                    text = "Phone numbers, OTPs, PAN/Aadhaar IDs, and UPI IDs are redacted before analysis. All analysis runs on your device and message content is not sent to any server.",
                     fontSize = 11.sp,
                     color = AppTextMuted
                 )
@@ -818,120 +782,6 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Re-open Permission Guide", fontSize = 12.sp)
-                }
-            }
-        }
-
-        // 6. Grouped Section: Advanced Configuration
-        item(key = "advanced_config", contentType = "settings_group") {
-            GroupCard(icon = Icons.Default.Tune, title = "Advanced Configuration") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isAdvancedExpanded = !isAdvancedExpanded },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Backend Endpoint Settings", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = AppTextDark)
-                    Icon(
-                        imageVector = if (isAdvancedExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Expand Advanced Settings",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                AnimatedVisibility(visible = isAdvancedExpanded) {
-                    Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { endpointText = "http://127.0.0.1:8000" },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("USB (127.0.0.1)", fontSize = 11.sp, maxLines = 1, softWrap = false)
-                            }
-                            OutlinedButton(
-                                onClick = { endpointText = "http://10.0.2.2:8000" },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Emulator", fontSize = 11.sp, maxLines = 1, softWrap = false)
-                            }
-                        }
-                        OutlinedTextField(
-                            value = endpointText,
-                            onValueChange = {
-                                endpointText = it
-                                savedBanner = false
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (endpointText.isNotBlank()) {
-                                        ThreatRepository.updateBackendUrl(endpointText)
-                                        savedBanner = true
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Save Endpoint", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    if (isTestingConnection) return@OutlinedButton
-                                    isTestingConnection = true
-                                    backendStatus = "Testing reachability..."
-                                    scope.launch(Dispatchers.IO) {
-                                        try {
-                                            var connected = false
-                                            val targetUrl = endpointText.trim().trimEnd('/')
-                                            val endpoints = listOf("/health", "/")
-                                            for (ep in endpoints) {
-                                                try {
-                                                    val url = java.net.URL("$targetUrl$ep")
-                                                    val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
-                                                        connectTimeout = 1200
-                                                        readTimeout = 1200
-                                                        requestMethod = "GET"
-                                                    }
-                                                    val code = conn.responseCode
-                                                    conn.disconnect()
-                                                    if (code in 200..399) {
-                                                        connected = true
-                                                        break
-                                                    }
-                                                } catch (_: Exception) {}
-                                            }
-                                            withContext(Dispatchers.Main) {
-                                                backendStatus = if (connected) "🟢 Connected (FastAPI Server Online)" else "🟡 On-Device Fallback (Server Unreachable)"
-                                                Toast.makeText(context, if (connected) "Backend connected!" else "Server unreachable (using on-device fallback)", Toast.LENGTH_SHORT).show()
-                                            }
-                                        } catch (_: Exception) {
-                                            withContext(Dispatchers.Main) {
-                                                backendStatus = "🟡 On-Device Fallback (Server Unreachable)"
-                                            }
-                                        } finally {
-                                            withContext(Dispatchers.Main) {
-                                                isTestingConnection = false
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !isTestingConnection,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (isTestingConnection) "Testing..." else "Test Connection", fontSize = 12.sp)
-                            }
-                        }
-                        if (savedBanner) {
-                            Text("Saved: ${ThreatRepository.backendUrl}", fontSize = 12.sp, color = AppSafeGreen)
-                        }
-                        Text(backendStatus, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if ("Online" in backendStatus) AppSafeGreen else AppSuspiciousAmber)
-                    }
                 }
             }
         }

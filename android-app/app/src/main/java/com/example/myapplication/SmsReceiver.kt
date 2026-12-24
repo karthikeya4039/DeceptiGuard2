@@ -21,7 +21,6 @@ open class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         Log.d(TAG, "Broadcast received with action=$action")
-        Log.d("DG_SMS_TRACE", "[SmsReceiver] 1. onReceive triggered with action=$action")
         if (action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION && action != Telephony.Sms.Intents.SMS_DELIVER_ACTION && action != TEST_ACTION) return
 
         val pendingResult = goAsync()
@@ -36,7 +35,6 @@ open class SmsReceiver : BroadcastReceiver() {
 
                 if (!ThreatRepository.masterProtectionOn || !ThreatRepository.smsShieldOn || !smsReadingOn) {
                     Log.d(TAG, "Skipped: SMS protection toggle is OFF (master=${ThreatRepository.masterProtectionOn}, sms=${ThreatRepository.smsShieldOn}, smsReading=$smsReadingOn)")
-                    Log.d("DG_SMS_TRACE", "[SmsReceiver] Skipped: SMS reading protection toggle is OFF")
                     return@launch
                 }
 
@@ -65,31 +63,26 @@ open class SmsReceiver : BroadcastReceiver() {
                 }
                 if (rawBody.isBlank()) {
                     Log.d(TAG, "Skipped: empty message body")
-                    Log.d("DG_SMS_TRACE", "[SmsReceiver] Skipped: empty message body")
                     return@launch
                 }
 
-                Log.d("DG_SMS_TRACE", "[SmsReceiver] 2. Message extracted from sender=$sender, body=$rawBody")
 
                 if (isDuplicateSeenMessage(appContext, sender, rawBody)) {
                     Log.d(TAG, "Skipped duplicate message: fingerprint matches seen/blocked history")
-                    Log.d("DG_SMS_TRACE", "[SmsReceiver] Skipped duplicate message fingerprint")
                     return@launch
                 }
                 markMessageSeen(appContext, sender, rawBody)
 
-                Log.d(TAG, "Incoming SMS captured from sender=$sender. Incrementing intercept count and launching analysis...")
+                Log.d(TAG, "Incoming SMS captured")
                 ThreatRepository.incrementSmsIntercepted(appContext)
                 updateBackgroundShieldNotification(appContext)
 
                 val sanitized = PiiSanitizer.sanitize(rawBody)
                 val maskedSender = PiiSanitizer.maskSender(sender)
-                val baseUrl = ThreatRepository.backendUrl
                 val titleWithSender = if (sanitized.isNotBlank()) "\"$sanitized\" \u200B[$maskedSender]" else "SMS from $maskedSender"
 
                 if (ThreatRepository.isWhitelisted(sender, sanitized)) {
                     Log.d(TAG, "Sender/Message is whitelisted. Recording safe analysis in Room DB.")
-                    Log.d("DG_SMS_TRACE", "[SmsReceiver] Sender/Message is whitelisted: sender=$sender")
                     ThreatRepository.recordAnalysis(
                         sanitizedTitle = titleWithSender,
                         modality = "SMS",
@@ -103,10 +96,8 @@ open class SmsReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
-                Log.d(TAG, "Analyzing SMS text via ThreatAnalyzer (baseUrl=$baseUrl)...")
-                val result = ThreatAnalyzer.analyze(baseUrl, sender, sanitized)
-                Log.d(TAG, "SMS analysis complete. score=${result.score}, severity=${result.severity}, reasons=${result.reasons}")
-                Log.d("DG_SMS_TRACE", "[SmsReceiver] 3. Analysis complete: score=${result.score}, severity=${result.severity}. Calling ThreatRepository.recordAnalysis")
+                val result = ThreatAnalyzer.analyze(sender, sanitized)
+                Log.d(TAG, "SMS analysis complete. score=${result.score}, severity=${result.severity}")
 
                 ThreatRepository.recordAnalysis(
                     sanitizedTitle = titleWithSender,
@@ -114,7 +105,7 @@ open class SmsReceiver : BroadcastReceiver() {
                     score = result.score,
                     severity = result.severity,
                     reasons = result.reasons,
-                    sourceType = "MANUAL",
+                    sourceType = "AUTO",
                     sender = sender,
                     triggerOverlay = true
                 )
@@ -122,7 +113,6 @@ open class SmsReceiver : BroadcastReceiver() {
                 if (result.score >= ALERT_THRESHOLD) {
                     Log.d(TAG, "High-risk threat detected (score=${result.score} >= $ALERT_THRESHOLD). Triggering danger warning notification.")
                     val eventId = ThreatRepository.auditLogs.firstOrNull()?.id ?: 1
-                    Log.d("DG_SMS_TRACE", "[SmsReceiver] 4. Threat score ${result.score} >= $ALERT_THRESHOLD. Posting system notification for eventId=$eventId")
                     showThreatNotification(
                         context = appContext,
                         maskedSender = maskedSender,

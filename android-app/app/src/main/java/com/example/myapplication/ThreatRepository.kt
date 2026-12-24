@@ -28,7 +28,6 @@ import java.util.Locale
 
 object ThreatRepository {
     private const val PREFS_NAME = "deceptiguard_prefs"
-    private const val KEY_BACKEND_URL = "backend_url"
     private const val KEY_MASTER_ON = "master_protection_on"
     private const val KEY_SMS_SHIELD_ON = "sms_shield_on"
     private const val KEY_LINK_GUARD_ON = "link_guard_on"
@@ -49,8 +48,6 @@ object ThreatRepository {
     private val _eventsFlow = MutableStateFlow<List<ThreatEvent>>(emptyList())
     val eventsFlow: StateFlow<List<ThreatEvent>> = _eventsFlow.asStateFlow()
 
-    var backendUrl by mutableStateOf("http://127.0.0.1:8000")
-        private set
     var masterProtectionOn by mutableStateOf(true)
         private set
     var smsShieldOn by mutableStateOf(true)
@@ -85,7 +82,6 @@ object ThreatRepository {
             val dbDao = DeceptiGuardDatabase.getInstance(ctx).threatDao()
             dao = dbDao
 
-            backendUrl = normalizeUrl(sp.getString(KEY_BACKEND_URL, "http://127.0.0.1:8000") ?: "http://127.0.0.1:8000")
             masterProtectionOn = sp.getBoolean(KEY_MASTER_ON, true)
             smsShieldOn = sp.getBoolean(KEY_SMS_SHIELD_ON, true)
             linkGuardOn = sp.getBoolean(KEY_LINK_GUARD_ON, true)
@@ -164,13 +160,6 @@ object ThreatRepository {
     fun completeOnboarding(context: Context) {
         init(context)
         onboardingCompleted = true
-        persistPrefs()
-    }
-
-    fun updateBackendUrl(rawUrl: String) {
-        val cleaned = normalizeUrl(rawUrl)
-        if (cleaned.isBlank()) return
-        backendUrl = cleaned
         persistPrefs()
     }
 
@@ -313,7 +302,7 @@ object ThreatRepository {
                                 isUserOverride = updatedEvent.isUserOverride
                             )
                         )
-                        android.util.Log.d("ThreatRepository", "Room DB inserted new event: hash=${updatedEvent.contentHash}, score=${updatedEvent.score}, sender=${updatedEvent.sender}")
+                        android.util.Log.d("ThreatRepository", "Room DB inserted new event: hash=${updatedEvent.contentHash}, score=${updatedEvent.score}")
                     } catch (e: Exception) {
                         android.util.Log.e("ThreatRepository", "Failed to insert Room DB event: ${e.message}", e)
                     }
@@ -417,9 +406,6 @@ object ThreatRepository {
         return "SENDER:$trimmed"
     }
 
-    private fun normalizeUrl(raw: String): String =
-        raw.trim().trimEnd('/')
-
     private fun currentTimestamp(): String =
         SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 
@@ -441,7 +427,6 @@ object ThreatRepository {
 
     private fun persistPrefs() {
         val sp = prefs ?: return
-        val urlSnapshot = backendUrl
         val masterSnapshot = masterProtectionOn
         val smsSnapshot = smsShieldOn
         val linkSnapshot = linkGuardOn
@@ -454,7 +439,6 @@ object ThreatRepository {
 
         ioScope.launch {
             sp.edit()
-                .putString(KEY_BACKEND_URL, urlSnapshot)
                 .putBoolean(KEY_MASTER_ON, masterSnapshot)
                 .putBoolean(KEY_SMS_SHIELD_ON, smsSnapshot)
                 .putBoolean(KEY_LINK_GUARD_ON, linkSnapshot)

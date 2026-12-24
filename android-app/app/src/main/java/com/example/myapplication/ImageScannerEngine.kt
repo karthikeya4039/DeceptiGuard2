@@ -51,7 +51,7 @@ object ImageScannerEngine {
 
         val sanitized = if (ocrText.isNotBlank()) PiiSanitizer.sanitize(ocrText) else ""
         if (sanitized.isNotBlank()) {
-            val analysis = ThreatAnalyzer.analyze(ThreatRepository.backendUrl, sourceHint, sanitized)
+            val analysis = ThreatAnalyzer.analyze(sourceHint, sanitized)
             score = maxOf(score, analysis.score)
             reasons.addAll(analysis.reasons)
             offline = offline || analysis.offline
@@ -119,7 +119,7 @@ object ImageScannerEngine {
         var score = 0
         var offline = false
         if (sanitized.isNotBlank()) {
-            val analysis = ThreatAnalyzer.analyze(ThreatRepository.backendUrl, "ScreenOverlayOCR", sanitized)
+            val analysis = ThreatAnalyzer.analyze("ScreenOverlayOCR", sanitized)
             score = maxOf(score, analysis.score)
             reasons.addAll(analysis.reasons)
             offline = analysis.offline
@@ -219,7 +219,7 @@ object ImageScannerEngine {
             else -> "TEXT"
         }
 
-        val analysis = ThreatAnalyzer.analyzeQr(ThreatRepository.backendUrl, trimmed)
+        val analysis = ThreatAnalyzer.analyzeQr(trimmed)
         var score = analysis.score
         val reasons = analysis.reasons.toMutableList()
 

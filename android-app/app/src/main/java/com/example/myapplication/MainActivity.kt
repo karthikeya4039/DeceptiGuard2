@@ -120,7 +120,6 @@ fun DeceptiGuardApp(
     val activeAlert = ThreatRepository.activeAlert
     LaunchedEffect(activeAlert) {
         if (activeAlert != null) {
-            android.util.Log.d("DG_SMS_TRACE", "[MainActivity] 5. Observed ThreatRepository.activeAlert: id=${activeAlert.id}, title=${activeAlert.title}, score=${activeAlert.score}")
             selectedEventDetail = activeAlert
             ThreatRepository.activeAlert = null
         }
@@ -133,7 +132,6 @@ fun DeceptiGuardApp(
         val ev = latestEvent
         if (ev != null && ev.id != lastSeenEventId) {
             lastSeenEventId = ev.id
-            android.util.Log.d("DG_SMS_TRACE", "[MainActivity] 6. Observed latestEvent in auditLogs: id=${ev.id}, score=${ev.score}")
             if (ev.score >= 50 && !ev.isUserOverride) {
                 selectedEventDetail = ev
             }

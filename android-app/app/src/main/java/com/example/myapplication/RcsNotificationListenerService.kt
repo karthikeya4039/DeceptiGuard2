@@ -136,7 +136,7 @@ class RcsNotificationListenerService : NotificationListenerService() {
 
                 // Deduplicate & block repeated duplicate messages against seen/blocked history
                 if (SmsReceiver.isDuplicateSeenMessage(appContext, sender, rawBody)) {
-                    Log.d(TAG, "Skipping notification for $sender: fingerprint matches seen/blocked history")
+                    Log.d(TAG, "Skipping notification: fingerprint matches seen/blocked history")
                     return@launch
                 }
                 SmsReceiver.markMessageSeen(appContext, sender, rawBody)
@@ -144,11 +144,10 @@ class RcsNotificationListenerService : NotificationListenerService() {
                 val modality = "SMS"
                 val sanitized = PiiSanitizer.sanitize(rawBody)
                 val maskedSender = PiiSanitizer.maskSender(sender)
-                val baseUrl = ThreatRepository.backendUrl
                 val titleWithSender = if (sanitized.isNotBlank()) "\"$sanitized\" \u200B[$maskedSender]" else "SMS from $maskedSender"
 
                 if (ThreatRepository.isWhitelisted(sender, sanitized)) {
-                    Log.d(TAG, "Notification from $sender is whitelisted.")
+                    Log.d(TAG, "Notification is whitelisted.")
                     ThreatRepository.recordAnalysis(
                         sanitizedTitle = titleWithSender,
                         modality = modality,
@@ -164,8 +163,8 @@ class RcsNotificationListenerService : NotificationListenerService() {
 
                 ThreatRepository.incrementSmsIntercepted(appContext)
                 updateBackgroundShieldNotification(appContext)
-                Log.d(TAG, "Analyzing RCS/Chat notification from $sender ($modality)...")
-                val result = ThreatAnalyzer.analyze(baseUrl, sender, sanitized)
+                Log.d(TAG, "Analyzing RCS/Chat notification ($modality)...")
+                val result = ThreatAnalyzer.analyze(sender, sanitized)
                 Log.d(TAG, "Analysis result for $modality: score=${result.score}, severity=${result.severity}")
 
                 ThreatRepository.recordAnalysis(

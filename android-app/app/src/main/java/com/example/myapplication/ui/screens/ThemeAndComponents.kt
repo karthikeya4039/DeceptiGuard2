@@ -53,7 +53,6 @@ fun plainLanguageReason(raw: String): String {
         "prize" in lower || "lottery" in lower || "reward" in lower -> "Uses an unexpected prize, cashback, or refund lure."
         "delivery" in lower || "parcel" in lower -> "Uses a parcel or delivery alert to push a suspicious link."
         "payment" in lower -> "Asks for money or payment details tied to a suspicious offer."
-        "offline" in lower || "on-device" in lower -> "Scored on your device because the cloud threat service was offline."
         else -> raw
     }
 }

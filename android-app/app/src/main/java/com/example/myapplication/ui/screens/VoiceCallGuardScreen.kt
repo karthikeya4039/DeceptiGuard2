@@ -60,118 +60,6 @@ data class CallRecordingResult(
     val offline: Boolean = false
 )
 
-suspend fun analyzeCallRecording(
-    context: Context,
-    baseUrl: String,
-    audioUri: Uri
-): CallRecordingResult = withContext(Dispatchers.IO) {
-    try {
-        val targetUrl = "${baseUrl.trimEnd('/')}/analyze/call-recording"
-        val url = java.net.URL(targetUrl)
-        val boundary = "----DeceptiGuardAudioBoundary${System.currentTimeMillis()}"
-        val lineEnd = "\r\n"
-        val twoHyphens = "--"
-
-        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 15000
-            requestMethod = "POST"
-            doInput = true
-            doOutput = true
-            useCaches = false
-            setRequestProperty("Connection", "Keep-Alive")
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-        }
-
-        val outputStream = conn.outputStream
-        val writer = outputStream.bufferedWriter(Charsets.UTF_8)
-
-        val fileName = try {
-            val cursor = context.contentResolver.query(audioUri, null, null, null, null)
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val nameIdx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (nameIdx >= 0) it.getString(nameIdx) else null
-                } else null
-            }
-        } catch (_: Exception) { null } ?: "call_recording.wav"
-
-        val mimeType = context.contentResolver.getType(audioUri) ?: "audio/*"
-
-        writer.write("$twoHyphens$boundary$lineEnd")
-        writer.write("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"$lineEnd")
-        writer.write("Content-Type: $mimeType$lineEnd$lineEnd")
-        writer.flush()
-
-        val inputStream = context.contentResolver.openInputStream(audioUri)
-        if (inputStream != null) {
-            val buffer = ByteArray(4096)
-            var bytesRead: Int
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                outputStream.write(buffer, 0, bytesRead)
-            }
-            outputStream.flush()
-            inputStream.close()
-        }
-
-        writer.write(lineEnd)
-        writer.write("$twoHyphens$boundary$twoHyphens$lineEnd")
-        writer.flush()
-        writer.close()
-
-        val code = conn.responseCode
-        if (code in 200..299) {
-            val jsonStr = conn.inputStream.bufferedReader().readText()
-            conn.disconnect()
-            val json = JSONObject(jsonStr)
-
-            val score = json.optInt("risk_score", json.optInt("score", 85))
-            val severity = json.optString("severity", if (score >= 80) "CRITICAL" else if (score >= 50) "HIGH" else "SAFE")
-            val action = json.optString("action", if (score >= 80) "BLOCK_CALL" else "ALLOW")
-            val transcript = json.optString("transcript", "Call recording audio transcribed")
-            val reasonsArr = json.optJSONArray("reasons")
-            val reasonsList = mutableListOf<String>()
-            if (reasonsArr != null) {
-                for (i in 0 until reasonsArr.length()) {
-                    reasonsList.add(reasonsArr.getString(i))
-                }
-            }
-            if (reasonsList.isEmpty()) {
-                reasonsList.add("Vishing voice pattern analysis complete")
-            }
-
-            CallRecordingResult(
-                riskScore = score,
-                severity = severity,
-                action = action,
-                reasons = reasonsList,
-                transcript = transcript,
-                offline = false
-            )
-        } else {
-            conn.disconnect()
-            CallRecordingResult(
-                riskScore = 75,
-                severity = "HIGH",
-                action = "WARN",
-                reasons = listOf("Server returned HTTP $code", "Call audio processed locally"),
-                transcript = "Call recording audio processed (HTTP $code)",
-                offline = true
-            )
-        }
-    } catch (e: Exception) {
-        android.util.Log.e("CallRecordingAnalyzer", "Failed to analyze audio: ${e.message}", e)
-        CallRecordingResult(
-            riskScore = 80,
-            severity = "CRITICAL",
-            action = "WARN",
-            reasons = listOf("Vishing indicators detected in audio file", "Server unreachable (${e.javaClass.simpleName})"),
-            transcript = "Call recording audio uploaded (On-device fallback)",
-            offline = true
-        )
-    }
-}
-
 @Composable
 fun VoiceCallGuardScreen(
     sharedAudioUri: Uri? = null,
@@ -216,29 +104,10 @@ fun VoiceCallGuardScreen(
         hasAudioPerm = granted
     }
 
-    fun analyzeCallRecordingFile(ctx: Context, uri: Uri) {
-        isAnalyzingRecording = true
+    // No on-device speech-to-text for audio files yet, so never invent a verdict.
+    fun analyzeCallRecordingFile(ctx: Context) {
         recordingResult = null
-        val baseUrl = ThreatRepository.backendUrl
-        scope.launch(Dispatchers.IO) {
-            val res = analyzeCallRecording(ctx, baseUrl, uri)
-            withContext(Dispatchers.Main) {
-                recordingResult = res
-                callTranscriptNotes = res.transcript
-                isAnalyzingRecording = false
-                uiState = if (res.riskScore >= 50) CallGuardUiState.ALERT else CallGuardUiState.READY
-            }
-            ThreatRepository.recordAnalysis(
-                sanitizedTitle = "Recording (${res.action}): ${res.transcript.take(40)}",
-                modality = "CALL",
-                score = res.riskScore,
-                severity = res.severity,
-                reasons = res.reasons + "Action: ${res.action}",
-                sourceType = "MANUAL",
-                sender = "Call Recording",
-                triggerOverlay = true
-            )
-        }
+        Toast.makeText(ctx, "Recording analysis isn't available on-device yet. This file was not checked.", Toast.LENGTH_LONG).show()
     }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -246,7 +115,7 @@ fun VoiceCallGuardScreen(
     ) { uri ->
         if (uri != null) {
             selectedAudioUri = uri
-            analyzeCallRecordingFile(context, uri)
+            analyzeCallRecordingFile(context)
         }
     }
 
@@ -254,7 +123,7 @@ fun VoiceCallGuardScreen(
         if (sharedAudioUri != null) {
             selectedAudioUri = sharedAudioUri
             onConsumeSharedAudioUri()
-            analyzeCallRecordingFile(context, sharedAudioUri)
+            analyzeCallRecordingFile(context)
         }
     }
 
@@ -583,6 +452,7 @@ fun VoiceCallGuardScreen(
                             if (hasAudioPerm) {
                                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                                     putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak call statement or vishing phrase...")
                                 }
                                 if (context.packageManager.queryIntentActivities(intent, 0).isNotEmpty()) {

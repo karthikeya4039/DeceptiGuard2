@@ -1,10 +1,6 @@
 package com.example.myapplication
 
-/**
- * On-device scam scoring. Kotlin port of backend-api/main.py so the app still
- * protects the user when the server is unreachable (offline fallback from the spec).
- * Keep the two files in sync when you change rules.
- */
+/** On-device scam scoring: the only detector the app uses. */
 object LocalHeuristics {
     data class Result(val score: Int, val severity: String, val reasons: List<String>)
 
@@ -135,6 +131,11 @@ object LocalHeuristics {
         if (senderLower.isNotEmpty() && hasUntrustedUrl && BRANDS.any { senderLower.contains(it) }) {
             score += 15
             reasons += "Brand-like sender is paired with an unverified link"
+        }
+
+        for ((points, reason) in ExtraRules.check(lower)) {
+            score += points
+            reasons += reason
         }
 
         if (reasons.isEmpty()) {
