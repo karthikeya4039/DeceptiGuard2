@@ -12,7 +12,9 @@ object ExtraRules {
         """\b(?:upi\s+)?pin\s+(?:to\s+)?(?:receive|claim|get|credit)\b|""" +
             """\b(?:receive|get|claim|credit)\s+(?:money|funds)\s+by\s+(?:entering|sharing)\s+(?:your\s+)?(?:upi\s+)?pin\b"""
     )
-    private val MONEY_LURE = Regex("""refund|cashback|prize|reward|claim|lottery""")
+    private val MONEY_LURE = Regex(
+        """\b(?:refunds?|cashbacks?|prizes?|rewards?|claims?|lotter(?:y|ies))\b"""
+    )
 
     /** [lower] must already be lower-case. */
     fun check(lower: String): List<Hit> {
