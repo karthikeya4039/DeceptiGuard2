@@ -39,8 +39,23 @@ object ExtraRules {
             val params = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
             if (uri.startsWith("upi://collect")) hits += Hit(65, "UPI collect request: approving it sends money from you")
             if (params["pa"].isNullOrBlank()) hits += Hit(60, "UPI payment code has no payee ID")
-            val text = listOf(params["pa"], params["pn"], params["tn"]).joinToString(" ") { it.orEmpty() }
-            if (MONEY_LURE.containsMatchIn(text)) hits += Hit(55, "UPI payment is disguised as a refund or reward")
+
+            fun safeDecode(v: String?): String {
+                if (v.isNullOrBlank()) return ""
+                return try {
+                    java.net.URLDecoder.decode(v, "UTF-8")
+                } catch (_: Exception) {
+                    try {
+                        v.replace(Regex("%(?![0-9a-fA-F]{2})"), " ")
+                            .let { java.net.URLDecoder.decode(it, "UTF-8") }
+                    } catch (_: Exception) {
+                        v.replace("%20", " ")
+                    }
+                }
+            }
+
+            val decodedText = listOf(params["pa"], params["pn"], params["tn"]).joinToString(" ") { safeDecode(it) }.lowercase()
+            if (MONEY_LURE.containsMatchIn(decodedText)) hits += Hit(55, "UPI payment is disguised as a refund or reward")
         }
 
         if (PIN_TO_RECEIVE.containsMatchIn(lower)) {

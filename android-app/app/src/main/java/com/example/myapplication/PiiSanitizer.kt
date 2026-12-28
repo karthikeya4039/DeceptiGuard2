@@ -60,7 +60,7 @@ object PiiSanitizer {
             .toList()
 
     /**
-     * Phone-number senders are masked (+91XXXXXXXX98). Alphanumeric sender IDs such as
+     * Phone-number senders are masked (+XXXXXXXXXX98). Alphanumeric sender IDs such as
      * VK-SBIALERT are not personal data and are kept because they are a scam signal.
      */
     fun maskSender(sender: String): String {
