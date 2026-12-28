@@ -7,65 +7,57 @@
 
 ## 1. Objectives
 - Detect social engineering, smishing, phishing links, fraudulent UPI/QR requests, scam images/receipts, and vishing cues across mobile communication channels.
-- Protect user privacy by sanitizing sensitive personal data locally on the device before external threat scoring.
-- Maintain continuous protection even when the backend server is unreachable by providing a synchronized on-device heuristic fallback.
-- Reduce alert fatigue through SHA-256 deduplication, independent SMS/WhatsApp controls, and user-driven false-positive whitelisting.
+- Protect user privacy by performing all threat scoring **100% on-device** without sending data to cloud APIs or external servers.
+- Redact sensitive personal data (phone numbers, OTPs, PAN/Aadhaar IDs, and UPI IDs) locally before scoring content.
+- Reduce duplicate alerts through SHA-256 body fingerprinting and time-window deduplication (`MessageDeduplicator`).
 
 ## 2. Problem Statement
 Attackers increasingly combine urgent emotional pressure, authority impersonation, deceptive short or lookalike URLs, fraudulent QR/UPI payment prompts, and forged screenshots across SMS, messaging apps, and phone calls. Single-channel tools often miss cross-vector scams, while sending raw messages containing OTPs, account numbers, or personal phone details to external services creates privacy risks.
 
 ## 3. Proposed Solution
-**DeceptiGuard AI** provides a multi-modal mobile defense platform built around a **Kotlin and Jetpack Compose** Android client paired with a **Python FastAPI** threat intelligence service. Incoming payloads are sanitized on-device by `PiiSanitizer` (masking sensitive personal fields while preserving URLs for inspection), checked against SHA-256 duplicate fingerprints, scored via FastAPI (with an automatic fallback to `LocalHeuristics` on timeout or offline state), and recorded in a local Room SQLite database (`DeceptiGuardDatabase`) via `ThreatRepository`.
+**DeceptiGuard AI** provides a multi-modal mobile defense platform built entirely in **Kotlin and Jetpack Compose** for Android. Incoming payloads are sanitized on-device by `PiiSanitizer` (masking sensitive personal fields while preserving URLs for inspection), deduplicated via SHA-256 body fingerprinting (`MessageDeduplicator`), scored locally by `LocalHeuristics` and `ExtraRules`, and recorded in a local Room SQLite database (`DeceptiGuardDatabase`) via `ThreatRepository`.
 
 ## 4. Technologies Used
-- **Android Client:** Kotlin, Jetpack Compose (Material 3), Kotlin Coroutines & `StateFlow`, Room SQLite (`ThreatEventEntity`, `WhitelistEntryEntity`), Google ML Kit (Text Recognition & Barcode Scanning), CameraX, and `MediaProjection` / overlay services.
-- **Backend & Testing:** Python with FastAPI, Uvicorn, and Pydantic (`backend-api/main.py`), plus `pytest` and FastAPI `TestClient` (`backend-api/tests/test_main.py`).
-- **Build & Tooling:** Gradle (`build.gradle.kts`, `libs.versions.toml`), Android Debug Bridge (`adb`), and Git/GitHub.
+- **Android Client:** Kotlin, Jetpack Compose (Material 3), Kotlin Coroutines, `StateFlow`, Mutex concurrency control.
+- **Local Database:** Room SQLite (`ThreatEventEntity`, `WhitelistEntryEntity`, `ThreatDao`).
+- **Vision & Scanning:** Google ML Kit (Text Recognition & Barcode Scanning), CameraX, and `MediaProjection` overlay service (`FloatingScannerService`).
+- **Build & Tooling:** Gradle Kotlin DSL (`build.gradle.kts`), Android Debug Bridge (`adb`), JUnit 4, and Git/GitHub.
 
 ## 5. System Architecture & Workflow
 1. **Signal Capture:** Captures incoming SMS (`SmsReceiver`), messaging/WhatsApp/RCS notifications (`RcsNotificationListenerService`), shared/gallery/screen images (`ImageScannerEngine`, `FloatingScannerService`, `ScreenCaptureActivity`), and call-state/transcript cues (`VoiceCallGuard`).
-2. **On-Device PII Redaction & Deduplication:** `PiiSanitizer` masks sensitive personal identifiers locally while keeping URLs intact, and SHA-256 hashing suppresses duplicate message processing and increments occurrence counts on repeated events.
-3. **Hybrid Threat Scoring (0–100):** `ThreatAnalyzer` sends sanitized payloads to FastAPI endpoints (`/analyze/sms`, `/analyze/text`, `/analyze/link`, `/analyze/qr`) within a timeout and falls back to `LocalHeuristics` when offline or unreachable, mapping scores to `SAFE` (0–49), `LOW` (50–59), `MEDIUM` (60–79), `HIGH` (80–89), and `CRITICAL` (90–100).
-4. **Persistence, UI & Alerts:** `ThreatRepository` stores events and whitelist entries in Room (`deceptiguard.db`), updates dashboard metrics, and surfaces notifications and detail views for elevated threats.
+2. **On-Device PII Redaction & Deduplication:** `PiiSanitizer` masks sensitive personal identifiers locally while keeping URLs intact. `MessageDeduplicator` computes SHA-256 body fingerprints to suppress duplicate message processing and prevent duplicate alerts.
+3. **On-Device Threat Scoring (0–100):** `ThreatAnalyzer` processes sanitized text through `LocalHeuristics` and `ExtraRules` on `Dispatchers.Default`, evaluating digital arrest threats, electricity disconnection notices, multilingual OTP theft, lookalike domains, and UPI lures. Scores are mapped to `SAFE` (0–49), `LOW` (50–59), `MEDIUM` (60–79), `HIGH` (80–89), and `CRITICAL` (90–100).
+4. **Persistence & Alerts:** `ThreatRepository` safely persists events and whitelist entries in Room (`deceptiguard.db`) protected by a `Mutex`. Threat scores $\ge 50$ trigger system alert notifications, while manual or chat notification threats with scores $\ge 80$ display an in-app warning sheet (`ThreatDetailSheet`).
 
 ## 6. Key Features & Implementation Details
-- **SMS & Chat Shield (`SmsReceiver.kt`, `RcsNotificationListenerService.kt`, `ShieldForegroundService.kt`, `BootReceiver.kt`):** Intercepts SMS broadcasts and messaging notifications with independent SMS and WhatsApp reading toggles, duplicate message checks, and persistent foreground notification support.
-- **URL & UPI Inspector (`backend-api/main.py`, `LocalHeuristics.kt`, `ThreatAnalyzer.kt`):** Evaluates links and `upi://` payloads for unencrypted HTTP, IP hosts, URL shorteners, high-risk TLDs, punycode (`xn--`), brand impersonation on non-official domains, APK links, and `collect` or PIN/refund lures.
-- **Image OCR & QR Scanner (`ImageScannerEngine.kt`, `FloatingScannerService.kt`, `ScreenCaptureActivity.kt`):** Extracts text via ML Kit OCR, decodes QR/barcodes, checks receipt/EXIF cues, and routes extracted text, URLs, and UPI payloads through threat analysis.
-- **Voice Call Guard (`VoiceCallGuard.kt`):** Tracks call states (`RINGING`, `ACTIVE / OFFHOOK`, `IDLE`) via `TelephonyCallback` / `PhoneStateListener` and evaluates caller-ID patterns alongside vishing script cues (such as OTP/PIN requests, arrest/police/customs threats, or remote-access apps).
-- **Deduplicated Audit Log & Whitelisting (`ThreatRepository.kt`, `RoomDatabase.kt`):** Deduplicates repeated items using SHA-256 content hashes, tracks occurrence counts, and allows users to mark false positives safe and whitelist trusted senders/hashes.
+- **SMS & Chat Detector (`SmsReceiver.kt`, `RcsNotificationListenerService.kt`, `BootReceiver.kt`):** Intercepts SMS broadcasts and messaging notifications with independent SMS and WhatsApp reading toggles, cross-receiver handoff, and 60-second time-window deduplication (`MessageDeduplicator.kt`).
+- **URL & UPI Inspector (`LocalHeuristics.kt`, `ExtraRules.kt`):** Evaluates links and `upi://` payloads for unencrypted HTTP, raw IP hosts, URL shorteners, high-risk TLDs, punycode (`xn--`), lookalike/typosquatted domains, APK links, `upi://collect` requests, missing payee IDs, and UPI PIN/refund lures. High-risk single indicators (such as `upi://collect` or URL shorteners) score $\ge 50$ and raise an alert directly.
+- **Image OCR & QR Scanner (`ImageScannerEngine.kt`, `FloatingScannerService.kt`, `ScreenCaptureActivity.kt`):** Extracts text via ML Kit OCR, decodes QR/barcodes, and routes extracted text and URLs through local threat scoring.
+- **Voice Call Guard (`VoiceCallGuard.kt`, `VoiceCallGuardScreen.kt`):** Tracks call states (`RINGING`, `ACTIVE / OFFHOOK`, `IDLE`) via `TelephonyManager` callbacks and evaluates caller-ID patterns alongside vishing script cues. Audio recording files display *"Not checked"* as on-device speech-to-text transcription is not built into the app.
+- **Deduplicated Audit Log & Whitelisting (`ThreatRepository.kt`, `RoomDatabase.kt`):** Deduplicates repeated items using content hashes, tracks occurrence counts, and allows users to whitelist trusted senders or content hashes.
 
-## 7. Expected Outcomes & Current Status
-- **Implemented:** Multi-screen Jetpack Compose UI, Room persistence and migration/whitelisting support, SMS and notification interception with independent SMS/WhatsApp toggles, SHA-256 duplicate suppression, local PII sanitization, FastAPI endpoints with `pytest` coverage and `LocalHeuristics` fallback, QR/OCR image scanning, and call-state/vishing cue evaluation.
-- **Ongoing / Platform Constraints:** Standard Android restrictions on raw downlink call audio limit live call-stream inspection to call-state and transcript/note cue checks, and OEM background/notification policies (such as ColorOS) may require manual permission allowance during testing.
+## 7. Privacy, Logging & Disclaimers
+- **100% On-Device Analysis:** No `INTERNET` permission is declared; no message data is sent to external servers or cloud services.
+- **Logging Policy:** Raw message text, phone numbers, and OTPs are **never** logged. System logcat entries log component lifecycle events, event IDs, SHA-256 content hashes, threat scores, occurrence counts, and exception class names (e.g., `Log.e(TAG, "Exception: ${e.javaClass.simpleName}")`).
+- **Accuracy Disclaimer:** Scam detection rules were tuned on specific test message vectors. No accuracy figures or statistical performance guarantees are claimed.
 
 ## 8. Four-Member Team & Responsibilities
 | Member | Name & Registration No. | Assigned Modules & Responsibilities |
 | :--- | :--- | :--- |
 | Member 1 | `[Name 1]` (`[Reg No 1]`) | Core state & storage (`ThreatRepository`, Room DB), Jetpack Compose UI, independent SMS/WhatsApp toggles, and alert flows |
-| Member 2 | `[Name 2]` (`[Reg No 2]`) | SMS & notification capture (`SmsReceiver`, `RcsNotificationListenerService`), duplicate message suppression, `BootReceiver`, and `ShieldForegroundService` |
-| Member 3 | `[Name 3]` (`[Reg No 3]`) | Privacy redaction (`PiiSanitizer`), `ThreatAnalyzer`, `LocalHeuristics`, FastAPI backend (`main.py`), and `pytest` tests |
+| Member 2 | `[Name 2]` (`[Reg No 2]`) | SMS & notification capture (`SmsReceiver`, `RcsNotificationListenerService`), duplicate message suppression, `MessageDeduplicator`, and `BootReceiver` |
+| Member 3 | `[Name 3]` (`[Reg No 3]`) | Privacy redaction (`PiiSanitizer`), `ThreatAnalyzer`, `LocalHeuristics`, `ExtraRules`, and JVM test suite |
 | Member 4 | `[Name 4]` (`[Reg No 4]`) | Visual/screen & call modules (`ImageScannerEngine`, `FloatingScannerService`, `ScreenCaptureActivity`, `VoiceCallGuard`), Gradle setup, and QA |
 
-## 9. How to Run
-### Backend API
+## 9. How to Run & Test
+### Build Debug APK
 ```powershell
-cd backend-api
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements-dev.txt
-pytest -v
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-
-Android App
-adb reverse tcp:8000 tcp:8000
 cd android-app
 .\gradlew :app:assembleDebug
+```
 
-### Save and Push to GitHub
-1. Open `README.md` (`notepad README.md`), paste the text above, replace `[Name 1]`–`[Name 4]` and `[Reg No 1]`–`[Reg No 4]`, and save[cite: 1, 7].
-2. Run in PowerShell inside `D:\DeceptiGuard-Complete-Fixed\DeceptiGuard-Phase1`:
-   ```powershell
-   git add README.md
-   git commit -m "Update README with project details, architecture, and Q&A"
-   git push
+### Run Unit Tests
+```powershell
+cd android-app
+.\gradlew :app:testDebugUnitTest
+```

@@ -240,7 +240,7 @@ class FloatingScannerService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "startInitialForeground failed: ${e.message}")
+            Log.w(TAG, "startInitialForeground failed: ${e.javaClass.simpleName}")
             try {
                 startForeground(NOTIFICATION_ID, notification)
             } catch (_: Exception) {}
@@ -490,7 +490,7 @@ class FloatingScannerService : Service() {
                 windowManager?.addView(floatingView, params)
                 resetIdleDockTimer()
             } catch (e: Exception) {
-                Log.e(TAG, "Failed in createFloatingBubble: ${e.message}", e)
+                Log.e(TAG, "Failed in createFloatingBubble: ${e.javaClass.simpleName}")
                 stopSelfCleanly()
             }
         }
@@ -651,7 +651,7 @@ class FloatingScannerService : Service() {
             try {
                 windowManager?.addView(menuView, params)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to display menu: ${e.message}", e)
+                Log.e(TAG, "Failed to display menu: ${e.javaClass.simpleName}")
                 menuView = null
             }
         }
@@ -849,7 +849,7 @@ class FloatingScannerService : Service() {
                             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
                         )
                     } catch (e: Exception) {
-                        Log.w(TAG, "Switching foreground service to MEDIA_PROJECTION failed: ${e.message}")
+                        Log.w(TAG, "Switching foreground service to MEDIA_PROJECTION failed: ${e.javaClass.simpleName}")
                     }
                 }
 
@@ -966,7 +966,7 @@ class FloatingScannerService : Service() {
                     showVerdictOverlay(scanResult)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Screen scan error: ${e.message}", e)
+                Log.e(TAG, "Screen scan error: ${e.javaClass.simpleName}")
                 withContext(Dispatchers.Main) {
                     removeScanningScrim()
                     floatingView?.visibility = View.VISIBLE
@@ -1208,7 +1208,7 @@ class FloatingScannerService : Service() {
             try {
                 windowManager?.addView(verdictView, params)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to add verdict card: ${e.message}", e)
+                Log.e(TAG, "Failed to add verdict card: ${e.javaClass.simpleName}")
                 verdictView = null
             }
 
@@ -1328,7 +1328,7 @@ class FloatingScannerService : Service() {
                 }
             } catch (e: Exception) {
                 isScanInProgress = false
-                Log.e(TAG, "Failed to start capture service: ${e.message}", e)
+                Log.e(TAG, "Failed to start capture service: ${e.javaClass.simpleName}")
             }
         }
     }

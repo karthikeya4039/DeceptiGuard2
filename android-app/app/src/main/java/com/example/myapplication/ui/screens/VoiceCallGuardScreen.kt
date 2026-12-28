@@ -248,7 +248,7 @@ fun VoiceCallGuardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.CloudUpload, contentDescription = null, tint = AppShieldAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.AudioFile, contentDescription = "Audio File", tint = AppShieldAccent, modifier = Modifier.size(20.dp))
                         Text("Call Recording Analysis", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppTextDark)
                     }
 

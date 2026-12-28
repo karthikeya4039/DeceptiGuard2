@@ -790,7 +790,7 @@ fun SettingsScreen(
         item(key = "developer_tools", contentType = "settings_group") {
             GroupCard(icon = Icons.Default.BugReport, title = "Developer & Testing Tools") {
                 Text(
-                    text = "Simulate security threats and test real-time SMS shield background receivers.",
+                    text = "Simulate security threats and test real-time SMS protection receivers.",
                     fontSize = 11.sp,
                     color = AppTextMuted
                 )

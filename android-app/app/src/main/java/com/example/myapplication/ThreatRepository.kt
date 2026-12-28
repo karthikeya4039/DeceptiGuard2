@@ -155,7 +155,7 @@ object ThreatRepository {
                     recalculateCounts(loaded)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("ThreatRepository", "Database init/migration failed: ${e.message}", e)
+                android.util.Log.e("ThreatRepository", "Database init/migration failed: ${e.javaClass.simpleName}")
             }
         }
         syncForegroundService(ctx)

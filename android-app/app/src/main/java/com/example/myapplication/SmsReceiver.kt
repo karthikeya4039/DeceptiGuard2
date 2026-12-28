@@ -43,7 +43,7 @@ open class SmsReceiver : BroadcastReceiver() {
                 val messages = try {
                     Telephony.Sms.Intents.getMessagesFromIntent(intent)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to parse SMS messages from intent: ${e.message}")
+                    Log.w(TAG, "Failed to parse SMS messages from intent: ${e.javaClass.simpleName}")
                     null
                 }
                 if (!messages.isNullOrEmpty()) {

@@ -213,11 +213,6 @@ class RcsNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "DeceptiGuardRcs"
-        const val ALERT_THRESHOLD = 50
-        private const val DEDUP_WINDOW_MS = 2000L
-        private const val DEDUP_CLEANUP_MS = 60000L
-
-        private val recentNotifications = ConcurrentHashMap<String, Long>()
         private val recentNotifyMap = ConcurrentHashMap<Int, Long>()
 
         fun checkNotificationAccessGranted(context: Context): Boolean {

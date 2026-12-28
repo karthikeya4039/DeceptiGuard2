@@ -204,7 +204,7 @@ object ImageScannerEngine {
                 Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "nv21ToBitmap error: ${e.message}", e)
+            Log.e(TAG, "nv21ToBitmap error: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -343,11 +343,11 @@ object ImageScannerEngine {
                         if (cont.isActive) cont.resume(result.text.orEmpty())
                     }
                     .addOnFailureListener { e ->
-                        Log.e(TAG, "OCR failure: ${e.message}", e)
+                        Log.e(TAG, "OCR failure: ${e.javaClass.simpleName}")
                         if (cont.isActive) cont.resume("")
                     }
             } catch (e: Exception) {
-                Log.e(TAG, "OCR exception: ${e.message}", e)
+                Log.e(TAG, "OCR exception: ${e.javaClass.simpleName}")
                 if (cont.isActive) cont.resume("")
             }
         }
@@ -385,11 +385,11 @@ object ImageScannerEngine {
                         if (cont.isActive) cont.resume(values)
                     }
                     .addOnFailureListener { e ->
-                        Log.e(TAG, "BarcodeScanning failure: ${e.message}", e)
+                        Log.e(TAG, "BarcodeScanning failure: ${e.javaClass.simpleName}")
                         if (cont.isActive) cont.resume(emptyList())
                     }
             } catch (e: Exception) {
-                Log.e(TAG, "BarcodeScanning exception: ${e.message}", e)
+                Log.e(TAG, "BarcodeScanning exception: ${e.javaClass.simpleName}")
                 if (cont.isActive) cont.resume(emptyList())
             }
         }

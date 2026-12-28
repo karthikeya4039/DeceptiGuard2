@@ -528,7 +528,7 @@ fun updateBackgroundShieldNotification(context: Context) {
 }
 
 fun checkPermissionsGranted(context: Context): Boolean {
-    val perms = mutableListOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+    val perms = mutableListOf(Manifest.permission.RECEIVE_SMS)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         perms.add(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -557,7 +557,7 @@ fun requestIgnoreBatteryOptimization(context: Context) {
 }
 
 fun requestRequiredPermissions(launcher: androidx.activity.result.ActivityResultLauncher<Array<String>>) {
-    val perms = mutableListOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+    val perms = mutableListOf(Manifest.permission.RECEIVE_SMS)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         perms.add(Manifest.permission.POST_NOTIFICATIONS)
     }

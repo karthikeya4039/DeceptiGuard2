@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+logcat.txt
+hs_err_pid*.log
+replay_pid*.log
