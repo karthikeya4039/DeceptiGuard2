@@ -243,7 +243,7 @@ fun HistoryScreen(
                                 text = dayLabel,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AppTextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                             )
                         }
@@ -465,9 +465,9 @@ fun HistoryListItemCard(
     val conciseTitle = remember(event.title) { formatConciseTitle(event.title) }
 
     Surface(
-        color = AppCardWhite,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, AppBorderSubtle),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -508,19 +508,19 @@ fun HistoryListItemCard(
                         text = conciseTitle,
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
-                        color = AppTextDark,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
                     if (event.occurrenceCount > 1) {
                         Surface(
-                            color = AppNavyDark.copy(alpha = 0.08f),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(
                                 text = "${event.occurrenceCount}x",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AppNavyDark,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
@@ -530,7 +530,7 @@ fun HistoryListItemCard(
                 Text(
                     text = "${event.sender} • ${event.modality}",
                     fontSize = 11.sp,
-                    color = AppTextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -594,14 +594,14 @@ fun SettingsScreen(
                     checked = ThreatRepository.masterProtectionOn,
                     onCheckedChange = { scope.launch(Dispatchers.IO) { ThreatRepository.setMasterProtection(context, it) } }
                 )
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ToggleRow(
                     title = "SMS Shield",
                     subtitle = "Score incoming SMS on your device",
                     checked = ThreatRepository.smsShieldOn,
                     onCheckedChange = { scope.launch(Dispatchers.IO) { ThreatRepository.setSmsShield(context, it) } }
                 )
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ToggleRow(
                     title = "Link Guard",
                     subtitle = "Inspect URLs in messages, clipboard, and share intents",
@@ -623,7 +623,7 @@ fun SettingsScreen(
                     onFix = onRequestPermissions
                 )
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 PermissionCheckRow(
                     title = "Display Over Other Apps",
@@ -635,7 +635,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 val hasNotificationListener = com.example.myapplication.RcsNotificationListenerService.checkNotificationAccessGranted(context)
 
@@ -648,7 +648,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 PermissionCheckRow(
                     title = "Notifications & Consent",
@@ -668,8 +668,8 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Bubble Size", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppTextDark)
-                        Text("Adjust lens overlay diameter on screen", fontSize = 11.sp, color = AppTextMuted)
+                        Text("Bubble Size", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Adjust lens overlay diameter on screen", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     OutlinedButton(
                         onClick = { onNavigateTab(2) },
@@ -698,7 +698,7 @@ fun SettingsScreen(
                     }
                 }
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 ToggleRow(
                     title = "Auto-Hide Safe Verdicts",
@@ -712,7 +712,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 ToggleRow(
                     title = "Haptic Tick & Vibration",
@@ -726,7 +726,7 @@ fun SettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = AppBorderSubtle)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 ToggleRow(
                     title = "Edge Docking",
@@ -745,7 +745,7 @@ fun SettingsScreen(
         // 4. Grouped Section: Appearance & Theme
         item(key = "appearance_theme", contentType = "settings_group") {
             GroupCard(icon = Icons.Default.Palette, title = "Appearance & Theme") {
-                Text("Theme Selector", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = AppTextDark)
+                Text("Theme Selector", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -769,12 +769,12 @@ fun SettingsScreen(
                     text = "Your Data Stays Here:",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = AppTextDark
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Phone numbers, OTPs, PAN/Aadhaar IDs, and UPI IDs are redacted before analysis. All analysis runs on your device and message content is not sent to any server.",
                     fontSize = 11.sp,
-                    color = AppTextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(
                     onClick = onOpenOnboarding,
@@ -792,7 +792,7 @@ fun SettingsScreen(
                 Text(
                     text = "Simulate security threats and test real-time SMS protection receivers.",
                     fontSize = 11.sp,
-                    color = AppTextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = {
@@ -826,8 +826,8 @@ private fun PermissionCheckRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = AppTextDark)
-            Text(detail, fontSize = 11.sp, color = AppTextMuted)
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (isGranted) {
             CalmBadge(text = "OK", containerColor = AppSafeGreen.copy(alpha = 0.12f), contentColor = AppSafeGreen)
@@ -851,9 +851,9 @@ private fun GroupCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        color = AppCardWhite,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, AppBorderSubtle),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -865,7 +865,7 @@ private fun GroupCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(icon, contentDescription = null, tint = AppShieldAccent, modifier = Modifier.size(18.dp))
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppTextDark)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
             }
             content()
         }
@@ -885,8 +885,8 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = AppTextDark)
-            Text(subtitle, fontSize = 11.sp, color = AppTextMuted)
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(
             checked = checked,
@@ -909,9 +909,9 @@ fun OnboardingPager(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            color = AppCardWhite,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, AppBorderSubtle),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .padding(16.dp)
@@ -928,7 +928,7 @@ fun OnboardingPager(
                 ) {
                     Text("Step $step of 3", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppShieldAccent)
                     TextButton(onClick = onDismiss) {
-                        Text("Skip", fontSize = 12.sp, color = AppTextMuted)
+                        Text("Skip", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -943,16 +943,16 @@ fun OnboardingPager(
                         ) {
                             Icon(Icons.Default.Shield, contentDescription = null, tint = AppShieldAccent, modifier = Modifier.size(36.dp))
                         }
-                        Text("Protect SMS & Inbox", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = AppTextDark)
+                        Text("Protect SMS & Inbox", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             text = "Protect your inbox against scam SMS messages with real-time on-device heuristics.",
                             fontSize = 13.sp,
-                            color = AppTextMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Button(
                             onClick = { step = 2 },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Next: Link Inspection", fontWeight = FontWeight.SemiBold)
@@ -968,16 +968,16 @@ fun OnboardingPager(
                         ) {
                             Icon(Icons.Default.QrCode, contentDescription = null, tint = AppSafeGreen, modifier = Modifier.size(36.dp))
                         }
-                        Text("Inspect Links & Payment QRs", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = AppTextDark)
+                        Text("Inspect Links & Payment QRs", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             text = "Inspect suspicious links, payment QR codes, and screenshots for fraud before clicking.",
                             fontSize = 13.sp,
-                            color = AppTextMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Button(
                             onClick = { step = 3 },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Next: Floating Lens", fontWeight = FontWeight.SemiBold)
@@ -993,16 +993,16 @@ fun OnboardingPager(
                         ) {
                             Icon(Icons.Default.CenterFocusStrong, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
                         }
-                        Text("Floating Screen Lens", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = AppTextDark)
+                        Text("Floating Screen Lens", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             text = "Enable the floating shield bubble to inspect content over any application.",
                             fontSize = 13.sp,
-                            color = AppTextMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Button(
                             onClick = onGrantAndContinue,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Finish & Grant Permissions", fontWeight = FontWeight.SemiBold)
@@ -1032,9 +1032,9 @@ fun ThreatDetailSheet(
     val accent = colorForScore(event.score, event.isUserOverride)
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            color = AppCardWhite,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, AppBorderSubtle),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1049,22 +1049,22 @@ fun ThreatDetailSheet(
                         fontSize = 16.sp,
                         color = accent
                     )
-                    Text("${event.modality} • Seen ${event.occurrenceCount}x", fontSize = 11.sp, color = AppTextMuted)
+                    Text("${event.modality} • Seen ${event.occurrenceCount}x", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 val displayTitle = remember(event.title) {
                     event.title.split("\u200B").firstOrNull().orEmpty().trim().removeSurrounding("\"")
                 }
-                Text(displayTitle, fontSize = 13.sp, color = AppTextDark)
+                Text(displayTitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
 
-                Text("Why was this flagged?", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppTextDark)
+                Text("Why was this flagged?", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                 event.reasons.distinct().forEach { r ->
-                    Text("• ${plainLanguageReason(r)}", fontSize = 12.sp, color = AppTextMuted)
+                    Text("• ${plainLanguageReason(r)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Close", fontWeight = FontWeight.SemiBold)
@@ -1082,7 +1082,7 @@ fun ThreatDetailSheet(
                             onClick = { onReportFalsePositive(event) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("False Positive", fontSize = 12.sp, color = AppTextDark)
+                            Text("False Positive", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

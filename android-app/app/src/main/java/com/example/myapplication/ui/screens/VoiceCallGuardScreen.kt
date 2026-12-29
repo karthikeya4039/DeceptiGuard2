@@ -234,9 +234,9 @@ fun VoiceCallGuardScreen(
         // Audio Call Recording File Picker & Analysis Card
         item(key = "audio_recording_picker", contentType = "audio_picker") {
             Surface(
-                color = AppCardWhite,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, AppBorderSubtle),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -249,18 +249,18 @@ fun VoiceCallGuardScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Default.AudioFile, contentDescription = "Audio File", tint = AppShieldAccent, modifier = Modifier.size(20.dp))
-                        Text("Call Recording Analysis", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AppTextDark)
+                        Text("Call Recording Analysis", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Text(
                         text = "Upload or share a call recording audio file (.wav, .mp3, .m4a, .ogg) to inspect for vishing fraud.",
                         fontSize = 12.sp,
-                        color = AppTextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Button(
                         onClick = { audioPickerLauncher.launch("audio/*") },
-                        colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent, contentColor = Color.White),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().height(44.dp)
                     ) {
@@ -310,7 +310,7 @@ fun VoiceCallGuardScreen(
                                                 text = "Action: ${res.action}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = AppTextDark
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                         }
                                     }
@@ -321,15 +321,15 @@ fun VoiceCallGuardScreen(
                                     )
                                 }
 
-                                Text("Vishing Risk Signals & Reasons:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppTextDark)
+                                Text("Vishing Risk Signals & Reasons:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 res.reasons.forEach { r ->
-                                    Text("• ${plainLanguageReason(r)}", fontSize = 11.sp, color = AppTextMuted)
+                                    Text("• ${plainLanguageReason(r)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
 
                                 Surface(
                                     color = Color.White,
                                     shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, AppBorderSubtle),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -337,7 +337,7 @@ fun VoiceCallGuardScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text("Transcribed Audio:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppShieldAccent)
-                                        Text(text = res.transcript, fontSize = 12.sp, color = AppTextDark)
+                                        Text(text = res.transcript, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                             }
@@ -349,9 +349,9 @@ fun VoiceCallGuardScreen(
 
         item(key = "voice_call_guard_content", contentType = "voice_call_guard") {
             Surface(
-                color = AppCardWhite,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, AppBorderSubtle),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -369,7 +369,7 @@ fun VoiceCallGuardScreen(
                             text = "Voice Call & Vishing Guard",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = AppTextDark
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         // State pill
@@ -397,9 +397,9 @@ fun VoiceCallGuardScreen(
 
                     // Caller Chip with "Edit caller" option
                     Surface(
-                        color = AppBackgroundGrey,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, AppBorderSubtle),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -413,7 +413,7 @@ fun VoiceCallGuardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(Icons.Default.Phone, contentDescription = null, tint = AppShieldAccent, modifier = Modifier.size(16.dp))
-                                    Text("Caller: $callerInput", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AppTextDark)
+                                    Text("Caller: $callerInput", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +480,7 @@ fun VoiceCallGuardScreen(
                         text = if (uiState == CallGuardUiState.LISTENING) "Listening live for vishing keywords..." else "Tap mic orb to start live voice analysis",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = AppTextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     // Transcript with Risky Phrase Highlighting
@@ -502,7 +502,7 @@ fun VoiceCallGuardScreen(
 
                     if (callTranscriptNotes.isNotBlank()) {
                         Surface(
-                            color = AppBackgroundGrey,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -526,12 +526,12 @@ fun VoiceCallGuardScreen(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Sample Vishing", fontSize = 11.sp, color = AppTextDark)
+                            Text("Sample Vishing", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
 
                         Button(
                             onClick = { runEvaluationAndLog() },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -549,18 +549,18 @@ fun VoiceCallGuardScreen(
                         )
                     }
 
-                    HorizontalDivider(color = AppBorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
                     // Concise Note at Bottom
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = AppTextMuted, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                         Text(
                             text = "Works best with speakerphone. Audio is processed on your device.",
                             fontSize = 11.sp,
-                            color = AppTextMuted
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -645,6 +645,6 @@ fun HighlightedTranscriptText(text: String) {
     Text(
         text = annotated,
         fontSize = 12.sp,
-        color = AppTextDark
+        color = MaterialTheme.colorScheme.onSurface
     )
 }

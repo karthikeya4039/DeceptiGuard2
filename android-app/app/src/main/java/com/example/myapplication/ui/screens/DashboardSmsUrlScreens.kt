@@ -54,6 +54,7 @@ fun DashboardScreen(
     onOpenScannerTab: (Int) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
     // Smart clipboard detection with host extraction
@@ -78,7 +79,7 @@ fun DashboardScreen(
         }
     }
 
-    // Shield animated pulsing scale (State object passed to graphicsLayer lambda to prevent top-level recomposition)
+    // Shield animated pulsing scale
     val infiniteTransition = rememberInfiniteTransition(label = "ShieldPulseTransition")
     val shieldScaleState = infiniteTransition.animateFloat(
         initialValue = 1.0f,
@@ -90,9 +91,6 @@ fun DashboardScreen(
         label = "ShieldScale"
     )
 
-    // Compact health check expander state
-    var isHealthExpanded by remember { mutableStateOf(false) }
-
     // Cache Hero Navy Gradient Brush allocation
     val heroGradient = remember {
         Brush.verticalGradient(
@@ -100,7 +98,7 @@ fun DashboardScreen(
         )
     }
 
-    // Summary Metrics Derivation: Cached in remember block to prevent recalculation on every frame
+    // Summary Metrics Derivation: Cached in remember block
     val auditLogs = ThreatRepository.auditLogs
     val totalSms = ThreatRepository.totalSmsIntercepted
     val repoBlocked = ThreatRepository.blockedCount
@@ -116,23 +114,39 @@ fun DashboardScreen(
         Triple(checked, blocked, highRisk)
     }
 
+    val bgPrimary = MaterialTheme.colorScheme.background
+    val bgVariant = MaterialTheme.colorScheme.surfaceVariant
+
+    val backgroundGradient = remember(bgPrimary, bgVariant) {
+        Brush.verticalGradient(
+            colors = listOf(
+                bgPrimary,
+                bgVariant.copy(alpha = 0.4f),
+                bgPrimary
+            )
+        )
+    }
+
+    val recent = remember(auditLogs) { auditLogs.take(3) }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(backgroundGradient),
+        contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Navy Gradient Hero
+        // 1. Protection Status Hero Card
         item(key = "navy_hero", contentType = "hero") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                     .background(heroGradient)
-                    .padding(24.dp)
+                    .padding(20.dp)
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -141,7 +155,8 @@ fun DashboardScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -163,12 +178,12 @@ fun DashboardScreen(
                                         }
                                 )
                             }
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 val isSmsActive = permissionsGranted && ThreatRepository.masterProtectionOn && ThreatRepository.smsShieldOn
                                 Text(
                                     text = if (isSmsActive) "SMS protection active" else if (!permissionsGranted) "SMS Permission Required" else "Protection is paused",
                                     color = Color.White,
-                                    fontSize = 18.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
@@ -195,7 +210,10 @@ fun DashboardScreen(
                         Surface(
                             color = Color(0xFFEF4444).copy(alpha = 0.2f),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.clickable { ThreatRepository.setMasterProtection(context, true) }
+                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f)),
+                            modifier = Modifier.clickable {
+                                ThreatRepository.setMasterProtection(context, true)
+                            }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -206,8 +224,10 @@ fun DashboardScreen(
                             ) {
                                 Text("Protection is currently paused", color = Color.White, fontSize = 12.sp)
                                 Button(
-                                    onClick = { ThreatRepository.setMasterProtection(context, true) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                    onClick = {
+                                        ThreatRepository.setMasterProtection(context, true)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color.White),
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
@@ -217,17 +237,18 @@ fun DashboardScreen(
                         }
                     }
 
-                    // Weekly stopped count badge
+                    // Threat count badge
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
                             color = Color.White.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                         ) {
                             Text(
-                                text = "$blockedCount threats stopped this week",
+                                text = "$blockedCount threats flagged",
                                 color = Color(0xFFE2E8F0),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -239,9 +260,7 @@ fun DashboardScreen(
             }
         }
 
-
-
-        // 3. 3 Summary Tiles
+        // 2. 3 Summary Tiles
         item(key = "summary_tiles", contentType = "summary") {
             Row(
                 modifier = Modifier
@@ -256,7 +275,7 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SummaryTile(
-                    title = "Blocked",
+                    title = "Flagged",
                     count = blockedCount.toString(),
                     subtitle = "Threats",
                     modifier = Modifier.weight(1f)
@@ -264,13 +283,13 @@ fun DashboardScreen(
                 SummaryTile(
                     title = "High-Risk",
                     count = highRiskCount.toString(),
-                    subtitle = "Stopped",
+                    subtitle = "Flagged",
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 4. Quick Actions Row
+        // 3. Quick Actions Row
         item(key = "quick_actions", contentType = "quick_actions") {
             Column(
                 modifier = Modifier
@@ -281,7 +300,8 @@ fun DashboardScreen(
                 Text(
                     text = "Quick Actions",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -354,7 +374,8 @@ fun DashboardScreen(
                                     text = copiedUrl,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                             }
                             Button(
@@ -374,42 +395,44 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Recent Activity (Last 3 items + See all)
-        item(key = "recent_activity", contentType = "recent_activity") {
-            Column(
+        // 4. Recent Activity Header
+        item(key = "recent_activity_header", contentType = "recent_header") {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Recent Activity",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    TextButton(onClick = { onNavigateTab(3) }) {
-                        Text("See all", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                Text(
+                    text = "Recent Activity",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = { onNavigateTab(3) }) {
+                    Text("See all", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
 
-                val recent = remember(auditLogs) { auditLogs.take(3) }
-                if (recent.isEmpty()) {
+        // 5. Recent Activity Items (Recycled individually via items)
+        if (recent.isEmpty()) {
+            item(key = "recent_empty", contentType = "recent_empty") {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     CalmCard {
                         Text(
-                            text = "No recent security events. Your inbox is clean.",
+                            text = "No recent threat activity recorded.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
-                    recent.forEach { event ->
-                        RecentActivityItem(event = event)
-                    }
+                }
+            }
+        } else {
+            items(recent, key = { it.id }, contentType = { "recent_item" }) { event ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    RecentActivityItem(event = event)
                 }
             }
         }
@@ -929,7 +952,7 @@ fun UrlAnatomyCard(item: LinkScanItem) {
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text(if (item.score >= 50) "Blocked / Don't Open" else "Open Link", fontSize = 11.sp, color = Color.White)
+                    Text(if (item.score >= 50) "Risky / Don't Open" else "Open Link", fontSize = 11.sp, color = Color.White)
                 }
 
                 OutlinedButton(
@@ -1376,7 +1399,7 @@ fun RecentActivityItem(event: ThreatEvent) {
                 )
                 Text("${event.sender} • ${event.modality}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CalmBadge(text = if (event.isUserOverride) "Safe" else if (event.score < 0 || event.severity == "NOT_CHECKED") "Not checked" else "${event.score}", containerColor = c.copy(alpha = 0.12f), contentColor = c)
+            CalmBadge(text = if (event.isUserOverride) "SAFE" else if (event.score < 0 || event.severity == "NOT_CHECKED") "NOT CHECKED" else event.severity, containerColor = c.copy(alpha = 0.12f), contentColor = c)
         }
     }
 }

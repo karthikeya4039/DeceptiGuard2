@@ -15,7 +15,7 @@ val CalmOnSecondaryContainerLight = Color(0xFF134E4A)
 
 val CalmBackgroundLight = Color(0xFFF8FAFC)
 val CalmOnBackgroundLight = Color(0xFF0F172A)
-val CalmSurfaceLight = Color(0xFFFFFFFF)
+val CalmSurfaceLight = Color(0xDCFFFFFF) // Glass White
 val CalmOnSurfaceLight = Color(0xFF0F172A)
 val CalmSurfaceVariantLight = Color(0xFFF1F5F9)
 val CalmOnSurfaceVariantLight = Color(0xFF475569)
@@ -33,7 +33,7 @@ val CalmOnSecondaryContainerDark = Color(0xFFCCFBF1)
 
 val CalmBackgroundDark = Color(0xFF0B132B)
 val CalmOnBackgroundDark = Color(0xFFF1F5F9)
-val CalmSurfaceDark = Color(0xFF1C2541)
+val CalmSurfaceDark = Color(0xCC1E293B) // Glass Dark
 val CalmOnSurfaceDark = Color(0xFFF1F5F9)
 val CalmSurfaceVariantDark = Color(0xFF233053)
 val CalmOnSurfaceVariantDark = Color(0xFF94A3B8)

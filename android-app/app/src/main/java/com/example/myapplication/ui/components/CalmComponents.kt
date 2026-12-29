@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,24 +22,42 @@ import com.example.myapplication.ui.theme.DeceptiGuardTheme
 import com.example.myapplication.ui.theme.RiskSafeGreen
 
 @Composable
-fun CalmCard(
+fun GlassCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+    containerColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+    shape: Shape = MaterialTheme.shapes.medium,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         color = containerColor,
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content
         )
     }
+}
+
+@Composable
+fun CalmCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    GlassCard(
+        modifier = modifier,
+        containerColor = containerColor,
+        borderColor = borderColor,
+        content = content
+    )
 }
 
 @Composable
@@ -49,7 +69,8 @@ fun CalmBadge(
 ) {
     Surface(
         color = containerColor,
-        shape = MaterialTheme.shapes.extraSmall
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.25f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -61,21 +82,23 @@ fun CalmBadge(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
             Text(
                 text = text,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = contentColor
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
 @Composable
-fun CalmButton(
+fun GlassButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -93,24 +116,45 @@ fun CalmButton(
         shape = MaterialTheme.shapes.small,
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(44.dp)
     ) {
         Text(
             text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-@Preview(name = "Light Mode - Calm Components", showBackground = true)
-@Preview(name = "Dark Mode - Calm Components", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun CalmComponentsPreview() {
+fun CalmButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    enabled: Boolean = true
+) {
+    GlassButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        enabled = enabled
+    )
+}
+
+@Preview(name = "Light Mode - Glass Components", showBackground = true)
+@Preview(name = "Dark Mode - Glass Components", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun GlassComponentsPreview() {
     DeceptiGuardTheme {
         Surface(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CalmCard {
+                GlassCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -129,7 +173,7 @@ fun CalmComponentsPreview() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                CalmButton(text = "Run Security Audit", onClick = {})
+                GlassButton(text = "Run Security Audit", onClick = {})
             }
         }
     }

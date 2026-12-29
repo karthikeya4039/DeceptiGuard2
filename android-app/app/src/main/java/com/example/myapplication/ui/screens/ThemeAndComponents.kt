@@ -137,7 +137,7 @@ fun RiskGaugeCard(
                 Text(
                     text = "• ${plainLanguageReason(reason)}",
                     fontSize = 12.sp,
-                    color = AppTextDark
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -162,7 +162,7 @@ fun RiskGaugeCard(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("False Positive", fontSize = 12.sp, color = AppTextDark)
+                            Text("False Positive", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -186,7 +186,7 @@ fun DiagnosticRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 12.sp, color = AppTextDark, modifier = Modifier.weight(1f))
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Surface(
             color = if (pass) AppSafeGreen.copy(alpha = 0.12f) else AppSuspiciousAmber.copy(alpha = 0.14f),
             shape = RoundedCornerShape(4.dp)
@@ -205,14 +205,14 @@ fun DiagnosticRow(
 @Composable
 fun TelemetryBadge(text: String, active: Boolean, color: Color) {
     Surface(
-        color = if (active) color.copy(alpha = 0.12f) else AppBackgroundGrey,
+        color = if (active) color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(6.dp)
     ) {
         Text(
             text = text,
             fontSize = 10.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = if (active) color else AppTextMuted,
+            color = if (active) color else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -222,16 +222,16 @@ fun TelemetryBadge(text: String, active: Boolean, color: Color) {
 fun MetricItem(value: String, label: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = color)
-        Text(label, fontSize = 12.sp, color = AppTextMuted)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 fun EmptyStateCard(title: String, subtitle: String) {
     Surface(
-        color = AppCardWhite,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, AppBorderSubtle),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -247,8 +247,8 @@ fun EmptyStateCard(title: String, subtitle: String) {
                     .clip(CircleShape)
                     .background(AppShieldAccent.copy(alpha = 0.4f))
             )
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = AppTextDark)
-            Text(subtitle, fontSize = 12.sp, color = AppTextMuted)
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

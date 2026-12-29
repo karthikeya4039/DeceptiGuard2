@@ -294,7 +294,7 @@ fun ImageQrScannerScreen(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isServiceRunning) Color(0xFFEF4444) else Color(0xFF3B82F6)
+                                containerColor = if (isServiceRunning) Color(0xFFEF4444) else Color(0xFF3B82F6), contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
@@ -324,9 +324,9 @@ fun ImageQrScannerScreen(
         if (showHowItWorks) {
             item(key = "how_it_works_guide", contentType = "how_it_works") {
                 Surface(
-                    color = AppCardWhite,
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, AppBorderSubtle),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -335,14 +335,14 @@ fun ImageQrScannerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("How Floating Lens Works", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AppTextDark)
+                            Text("How Floating Lens Works", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             IconButton(onClick = {
                                 showHowItWorks = false
                                 scope.launch(Dispatchers.IO) {
                                     prefs.edit().putBoolean("key_lens_manual_seen", true).apply()
                                 }
                             }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Close guide", tint = AppTextMuted)
+                                Icon(Icons.Default.Close, contentDescription = "Close guide", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
 
@@ -357,7 +357,7 @@ fun ImageQrScannerScreen(
                                     prefs.edit().putBoolean("key_lens_manual_seen", true).apply()
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -386,7 +386,7 @@ fun ImageQrScannerScreen(
                         Toast.makeText(context, "Grant 'Display over other apps' permission first", Toast.LENGTH_SHORT).show()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
@@ -400,9 +400,9 @@ fun ImageQrScannerScreen(
         // 7. Image OCR & QR / UPI Drop-Zone (Gallery & Live Camera)
         item(key = "drop_zone", contentType = "drop_zone") {
             Surface(
-                color = AppCardWhite,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, AppBorderSubtle),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -413,12 +413,12 @@ fun ImageQrScannerScreen(
                         text = "Image OCR & QR / UPI Drop-Zone",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = AppTextDark
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Drop a screenshot or payment QR image, or open live camera targeting reticle.",
                         fontSize = 12.sp,
-                        color = AppTextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Row(
@@ -431,7 +431,7 @@ fun ImageQrScannerScreen(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppNavyDark, contentColor = Color.White),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -459,7 +459,7 @@ fun ImageQrScannerScreen(
                                 Text(
                                     text = if (liveCameraEnabled) "Close Camera" else "Live Camera",
                                     fontSize = 12.sp,
-                                    color = AppTextDark
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -511,7 +511,7 @@ fun ImageQrScannerScreen(
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Scanning image OCR & QR codes...", fontSize = 12.sp, color = AppTextMuted)
+                            Text("Scanning image OCR & QR codes...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -522,9 +522,9 @@ fun ImageQrScannerScreen(
         lastResult?.let { res ->
             item(key = "scan_results", contentType = "scan_results") {
                 Surface(
-                    color = AppCardWhite,
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, AppBorderSubtle),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -543,13 +543,13 @@ fun ImageQrScannerScreen(
                                 text = "Detected QR & Barcode Payloads (${res.qrFindings.size})",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = AppTextDark
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             val clipboardManager = LocalClipboardManager.current
                             res.qrFindings.forEach { qr ->
                                 val c = colorForScore(qr.score)
                                 Surface(
-                                    color = AppBackgroundGrey,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(1.dp, c.copy(alpha = 0.35f)),
                                     modifier = Modifier.fillMaxWidth()
@@ -572,7 +572,7 @@ fun ImageQrScannerScreen(
                                                     text = qr.rawValue,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = AppTextDark,
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1
                                                 )
                                             }
@@ -581,7 +581,7 @@ fun ImageQrScannerScreen(
                                                     clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(qr.rawValue))
                                                     Toast.makeText(context, "QR Payload copied & checked!", Toast.LENGTH_SHORT).show()
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent),
+                                                colors = ButtonDefaults.buttonColors(containerColor = AppShieldAccent, contentColor = Color.White),
                                                 shape = RoundedCornerShape(8.dp),
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                             ) {
@@ -589,7 +589,7 @@ fun ImageQrScannerScreen(
                                             }
                                         }
                                         qr.reasons.forEach { r ->
-                                            Text("• $r", fontSize = 11.sp, color = AppTextMuted)
+                                            Text("• $r", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -598,9 +598,9 @@ fun ImageQrScannerScreen(
 
                         if (res.sanitizedText.isNotBlank()) {
                             Surface(
-                                color = AppBackgroundGrey,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, AppBorderSubtle),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { isOcrTextExpanded = !isOcrTextExpanded }
@@ -632,7 +632,7 @@ fun ImageQrScannerScreen(
                                         Text(
                                             text = res.sanitizedText,
                                             fontSize = 12.sp,
-                                            color = AppTextDark,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.padding(top = 4.dp)
                                         )
                                     }
@@ -668,7 +668,7 @@ private fun HowItWorksStepItem(step: String, detail: String) {
         ) {
             Text(step, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
-        Text(detail, fontSize = 12.sp, color = AppTextDark, modifier = Modifier.weight(1f))
+        Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }
 }
 

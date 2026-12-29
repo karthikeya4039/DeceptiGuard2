@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -233,7 +234,8 @@ fun DeceptiGuardApp(
         topBar = {
             if (selectedTab != 0) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)),
                     tonalElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth().statusBarsPadding()
                 ) {
@@ -301,62 +303,57 @@ fun DeceptiGuardApp(
             }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .navigationBarsPadding()
+                    .fillMaxWidth()
             ) {
-                val items = remember {
-                    listOf(
-                        Triple(0, "Home", Icons.Default.Shield),
-                        Triple(1, "Scan", Icons.Default.Search),
-                        Triple(2, "Lens", Icons.Default.CenterFocusStrong),
-                        Triple(3, "Activity", Icons.Default.History),
-                        Triple(4, "Settings", Icons.Default.Settings)
-                    )
-                }
-                items.forEach { (idx, label, icon) ->
-                    val isSelected = selectedTab == idx
-                    val isLens = idx == 2
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = { selectedTab = idx },
-                        icon = {
-                            if (isLens) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = label,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            } else {
+                NavigationBar(
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
+                    val items = remember {
+                        listOf(
+                            Triple(0, "Home", Icons.Default.Shield),
+                            Triple(1, "Scan", Icons.Default.Search),
+                            Triple(2, "Lens", Icons.Default.CenterFocusStrong),
+                            Triple(3, "Activity", Icons.Default.History),
+                            Triple(4, "Settings", Icons.Default.Settings)
+                        )
+                    }
+                    items.forEach { (idx, label, icon) ->
+                        val isSelected = selectedTab == idx
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = { selectedTab = idx },
+                            icon = {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = label,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                softWrap = false
+                            },
+                            label = {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                             )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = if (isLens) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                         )
-                    )
+                    }
                 }
             }
         },
