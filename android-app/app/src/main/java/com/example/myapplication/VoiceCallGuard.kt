@@ -6,61 +6,45 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.os.Build
 import com.example.myapplication.domain.CallGuardAssessment
-import com.example.myapplication.domain.RiskBand
 
 object VoiceCallGuard {
 
     fun inspectCall(
         incomingNumber: String?,
         callStateLabel: String,
-        spokenOrNotesTranscript: String = ""
+        spokenOrNotesTranscript: String = "",
+        isRecording: Boolean = false
     ): CallGuardAssessment {
         val cleanedNumber = incomingNumber?.trim().orEmpty()
         var score = 0
         val reasons = mutableListOf<String>()
-        val scriptSignals = mutableListOf<String>()
 
-        if (cleanedNumber.isBlank() || cleanedNumber.equals("unknown", ignoreCase = true) || cleanedNumber.equals("private", ignoreCase = true)) {
-            score += 32
-            reasons.add("Blocked, hidden, or unknown caller ID during $callStateLabel state")
-        } else {
-            val digitsOnly = cleanedNumber.filter { it.isDigit() }
-            if (digitsOnly.length < 7) {
-                score += 25
-                reasons.add("Unusually short caller identifier ($cleanedNumber)")
-            } else if (digitsOnly.startsWith("000") || digitsOnly.startsWith("1900") || digitsOnly.startsWith("0800")) {
-                score += 20
-                reasons.add("Heuristic caller prefix check: Non-standard or toll/international prefix ($cleanedNumber)")
-            }
-            if (cleanedNumber.startsWith("+") && !cleanedNumber.startsWith("+91") && digitsOnly.length > 10) {
-                score += 18
-                reasons.add("Heuristic international caller check: Foreign country code call ($cleanedNumber)")
+        if (!isRecording) {
+            if (cleanedNumber.equals("unknown", ignoreCase = true) || cleanedNumber.equals("private", ignoreCase = true)) {
+                score += 32
+                reasons.add("Blocked, hidden, or unknown caller ID during $callStateLabel state")
+            } else if (cleanedNumber.isNotBlank()) {
+                val digitsOnly = cleanedNumber.filter { it.isDigit() }
+                if (digitsOnly.length < 7) {
+                    score += 25
+                    reasons.add("Unusually short caller identifier ($cleanedNumber)")
+                } else if (digitsOnly.startsWith("000") || digitsOnly.startsWith("1900") || digitsOnly.startsWith("0800")) {
+                    score += 20
+                    reasons.add("Heuristic caller prefix check: Non-standard or toll/international prefix ($cleanedNumber)")
+                }
+                if (cleanedNumber.startsWith("+") && !cleanedNumber.startsWith("+91") && digitsOnly.length > 10) {
+                    score += 18
+                    reasons.add("Heuristic international caller check: Foreign country code call ($cleanedNumber)")
+                }
             }
         }
 
-        val lowerNotes = spokenOrNotesTranscript.lowercase()
-        if (lowerNotes.isNotBlank()) {
-            val vishingCues = listOf(
-                "otp" to "Mentions OTP / verification code",
-                "pin" to "Mentions PIN / MPIN / CVV",
-                "cvv" to "Mentions card CVV",
-                "arrest" to "Uses law-enforcement / arrest / digital arrest threat",
-                "police" to "Claims police / customs / court authority",
-                "customs" to "Claims customs / parcel seizure",
-                "suspended" to "Threatens account / SIM / KYC suspension",
-                "kyc" to "Requests KYC / Aadhaar / PAN update over call",
-                "remote" to "Asks to install screen-share or remote-access app",
-                "anydesk" to "Mentions remote desktop app (AnyDesk/TeamViewer)",
-                "teamviewer" to "Mentions remote desktop app (TeamViewer)",
-                "refund" to "Mentions refund / cashback / reward claim"
-            )
-            for ((keyword, label) in vishingCues) {
-                if (keyword in lowerNotes) {
-                    score += 22
-                    scriptSignals.add(label)
-                    reasons.add("Vishing script cue: $label")
-                }
-            }
+        val textToInspect = spokenOrNotesTranscript.trim()
+        if (textToInspect.isNotBlank()) {
+            val sanitized = PiiSanitizer.sanitize(textToInspect)
+            val heuristicResult = LocalHeuristics.analyze(sanitized, cleanedNumber)
+            score += heuristicResult.score
+            reasons.addAll(heuristicResult.reasons)
         }
 
         if (reasons.isEmpty()) {
@@ -69,12 +53,12 @@ object VoiceCallGuard {
 
         val clamped = score.coerceIn(0, 100)
         return CallGuardAssessment(
-            callerLabel = cleanedNumber.ifBlank { "Unknown / Hidden Caller" },
+            callerLabel = PiiSanitizer.maskSender(cleanedNumber.ifBlank { "Unknown / Hidden Caller" }),
             callState = callStateLabel,
             score = clamped,
-            severity = RiskBand.fromScore(clamped).label,
+            severity = LocalHeuristics.severityFor(clamped),
             reasons = reasons.distinct(),
-            scriptSignals = scriptSignals.distinct()
+            scriptSignals = emptyList()
         )
     }
 

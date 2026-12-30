@@ -36,6 +36,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.myapplication.PiiSanitizer
 import com.example.myapplication.ThreatRepository
 import com.example.myapplication.VoiceCallGuard
 import com.example.myapplication.domain.CallGuardAssessment
@@ -68,7 +69,7 @@ fun VoiceCallGuardScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var callerInput by remember { mutableStateOf("+91 98765 43210") }
+    var callerInput by remember { mutableStateOf("") }
     var isEditingCaller by remember { mutableStateOf(false) }
     var callStateLabel by remember { mutableStateOf("IDLE") }
     var callTranscriptNotes by remember { mutableStateOf("") }
@@ -131,21 +132,23 @@ fun VoiceCallGuardScreen(
         val res = VoiceCallGuard.inspectCall(
             incomingNumber = callerInput,
             callStateLabel = callStateLabel,
-            spokenOrNotesTranscript = callTranscriptNotes
+            spokenOrNotesTranscript = callTranscriptNotes,
+            isRecording = false
         )
         assessment = res
         uiState = if (res.score >= 50) CallGuardUiState.ALERT else CallGuardUiState.READY
         scope.launch(Dispatchers.IO) {
+            val sanitizedNotes = PiiSanitizer.sanitize(callTranscriptNotes)
+            val maskedSender = PiiSanitizer.maskSender(res.callerLabel)
+            val titleText = if (sanitizedNotes.isNotBlank()) "Call ($maskedSender): $sanitizedNotes" else "Call ($maskedSender)"
             ThreatRepository.recordAnalysis(
-                sanitizedTitle = "Call (${res.callerLabel}): ${
-                    callTranscriptNotes.trim().ifBlank { res.reasons.firstOrNull() ?: "Call guard check" }
-                }",
+                sanitizedTitle = titleText,
                 modality = "CALL",
                 score = res.score,
                 severity = res.severity,
                 reasons = res.reasons,
                 sourceType = "MANUAL",
-                sender = res.callerLabel,
+                sender = maskedSender,
                 triggerOverlay = true
             )
         }
@@ -200,20 +203,24 @@ fun VoiceCallGuardScreen(
                         val liveEval = VoiceCallGuard.inspectCall(
                             incomingNumber = currentNum,
                             callStateLabel = state,
-                            spokenOrNotesTranscript = callTranscriptNotes
+                            spokenOrNotesTranscript = callTranscriptNotes,
+                            isRecording = false
                         )
                         assessment = liveEval
                         if (liveEval.score >= 50) {
                             uiState = CallGuardUiState.ALERT
                             scope.launch(Dispatchers.IO) {
+                                val maskedCaller = PiiSanitizer.maskSender(liveEval.callerLabel)
+                                val sanitizedNotes = PiiSanitizer.sanitize(callTranscriptNotes)
+                                val titleText = if (sanitizedNotes.isNotBlank()) "Call ($maskedCaller): $sanitizedNotes" else "Call ($maskedCaller): ${liveEval.reasons.firstOrNull() ?: state}"
                                 ThreatRepository.recordAnalysis(
-                                    sanitizedTitle = "Call (${liveEval.callerLabel}): ${liveEval.reasons.firstOrNull() ?: state}",
+                                    sanitizedTitle = titleText,
                                     modality = "CALL",
                                     score = liveEval.score,
                                     severity = liveEval.severity,
                                     reasons = liveEval.reasons,
                                     sourceType = "LIVE_CALL",
-                                    sender = liveEval.callerLabel,
+                                    sender = maskedCaller,
                                     triggerOverlay = true
                                 )
                             }
@@ -282,10 +289,11 @@ fun VoiceCallGuardScreen(
                     }
 
                     recordingResult?.let { res ->
+                        val resColor = colorForScore(res.riskScore)
                         Surface(
-                            color = if (res.riskScore >= 80) AppHighRiskRed.copy(alpha = 0.12f) else AppSafeGreen.copy(alpha = 0.12f),
+                            color = resColor.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, if (res.riskScore >= 80) AppHighRiskRed.copy(alpha = 0.4f) else AppSafeGreen.copy(alpha = 0.4f)),
+                            border = BorderStroke(1.dp, resColor.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -301,10 +309,10 @@ fun VoiceCallGuardScreen(
                                         RiskRing(score = res.riskScore)
                                         Column {
                                             Text(
-                                                text = if (res.riskScore >= 80) "DANGER: SCAM CALL RECORDING" else "CALL RECORDING ANALYZED",
+                                                text = if (res.riskScore >= 80) "DANGER: SCAM CALL RECORDING" else if (res.riskScore >= 50) "SUSPICIOUS CALL RECORDING" else "CALL RECORDING ANALYZED",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
-                                                color = if (res.riskScore >= 80) AppHighRiskRed else AppSafeGreen
+                                                color = resColor
                                             )
                                             Text(
                                                 text = "Action: ${res.action}",
@@ -316,8 +324,8 @@ fun VoiceCallGuardScreen(
                                     }
                                     CalmBadge(
                                         text = res.severity,
-                                        containerColor = if (res.riskScore >= 80) AppHighRiskRed.copy(alpha = 0.2f) else AppSafeGreen.copy(alpha = 0.2f),
-                                        contentColor = if (res.riskScore >= 80) AppHighRiskRed else AppSafeGreen
+                                        containerColor = resColor.copy(alpha = 0.2f),
+                                        contentColor = resColor
                                     )
                                 }
 
@@ -327,7 +335,7 @@ fun VoiceCallGuardScreen(
                                 }
 
                                 Surface(
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.surface,
                                     shape = RoundedCornerShape(8.dp),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier.fillMaxWidth()
@@ -558,7 +566,7 @@ fun VoiceCallGuardScreen(
                     ) {
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                         Text(
-                            text = "Works best with speakerphone. Audio is processed on your device.",
+                            text = "Voice typing uses your phone's speech service, which may process audio online.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
