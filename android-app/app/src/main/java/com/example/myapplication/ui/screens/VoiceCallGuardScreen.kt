@@ -36,9 +36,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.myapplication.AudioDecoder
 import com.example.myapplication.PiiSanitizer
 import com.example.myapplication.ThreatRepository
 import com.example.myapplication.VoiceCallGuard
+import com.example.myapplication.VoskTranscriber
 import com.example.myapplication.domain.CallGuardAssessment
 import com.example.myapplication.ui.components.CalmBadge
 import kotlinx.coroutines.Dispatchers
@@ -105,10 +107,78 @@ fun VoiceCallGuardScreen(
         hasAudioPerm = granted
     }
 
-    // No on-device speech-to-text for audio files yet, so never invent a verdict.
-    fun analyzeCallRecordingFile(ctx: Context) {
+    fun analyzeCallRecordingFile(ctx: Context, uri: Uri) {
+        isAnalyzingRecording = true
         recordingResult = null
-        Toast.makeText(ctx, "Recording analysis isn't available on-device yet. This file was not checked.", Toast.LENGTH_LONG).show()
+        scope.launch(Dispatchers.IO) {
+            val pcmBytes = AudioDecoder.decodeToPcm16kMono(ctx, uri)
+            val transcript = if (pcmBytes != null) VoskTranscriber.transcribePcm(ctx, pcmBytes) else null
+
+            if (!transcript.isNullOrBlank()) {
+                val sanitizedTranscript = PiiSanitizer.sanitize(transcript)
+                val maskedSender = PiiSanitizer.maskSender("Call Recording")
+                val res = VoiceCallGuard.inspectCall(
+                    incomingNumber = "Call Recording",
+                    callStateLabel = "RECORDING",
+                    spokenOrNotesTranscript = sanitizedTranscript,
+                    isRecording = true
+                )
+
+                val recResult = CallRecordingResult(
+                    riskScore = res.score,
+                    severity = res.severity,
+                    action = if (res.score >= 80) "BLOCK_CALL" else if (res.score >= 50) "WARN" else "ALLOW",
+                    reasons = res.reasons,
+                    transcript = sanitizedTranscript,
+                    offline = true
+                )
+
+                withContext(Dispatchers.Main) {
+                    recordingResult = recResult
+                    callTranscriptNotes = sanitizedTranscript
+                    isAnalyzingRecording = false
+                    uiState = if (res.score >= 50) CallGuardUiState.ALERT else CallGuardUiState.READY
+                }
+
+                ThreatRepository.recordAnalysis(
+                    sanitizedTitle = "Recording (${res.severity}): $sanitizedTranscript",
+                    modality = "CALL",
+                    score = res.score,
+                    severity = res.severity,
+                    reasons = res.reasons,
+                    sourceType = "MANUAL",
+                    sender = maskedSender,
+                    triggerOverlay = true
+                )
+            } else {
+                // Untranscribed recording or error: show NOT_CHECKED in grey, NEVER Safe!
+                val fallbackResult = CallRecordingResult(
+                    riskScore = -1,
+                    severity = "NOT_CHECKED",
+                    action = "NOT_CHECKED",
+                    reasons = listOf("Recording not checked (transcription unavailable or failed)"),
+                    transcript = "[Recording not checked]",
+                    offline = true
+                )
+
+                withContext(Dispatchers.Main) {
+                    recordingResult = fallbackResult
+                    isAnalyzingRecording = false
+                    uiState = CallGuardUiState.READY
+                }
+
+                ThreatRepository.recordAnalysis(
+                    sanitizedTitle = "Call Recording (Not checked)",
+                    modality = "CALL",
+                    score = -1,
+                    severity = "NOT_CHECKED",
+                    reasons = listOf("Recording not checked (transcription unavailable or failed)"),
+                    sourceType = "MANUAL",
+                    sender = "Call Recording",
+                    triggerOverlay = false
+                )
+            }
+        }
     }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -116,7 +186,7 @@ fun VoiceCallGuardScreen(
     ) { uri ->
         if (uri != null) {
             selectedAudioUri = uri
-            analyzeCallRecordingFile(context)
+            analyzeCallRecordingFile(context, uri)
         }
     }
 
@@ -124,7 +194,7 @@ fun VoiceCallGuardScreen(
         if (sharedAudioUri != null) {
             selectedAudioUri = sharedAudioUri
             onConsumeSharedAudioUri()
-            analyzeCallRecordingFile(context)
+            analyzeCallRecordingFile(context, sharedAudioUri)
         }
     }
 
@@ -309,7 +379,7 @@ fun VoiceCallGuardScreen(
                                         RiskRing(score = res.riskScore)
                                         Column {
                                             Text(
-                                                text = if (res.riskScore >= 80) "DANGER: SCAM CALL RECORDING" else if (res.riskScore >= 50) "SUSPICIOUS CALL RECORDING" else "CALL RECORDING ANALYZED",
+                                                text = if (res.riskScore >= 80) "DANGER: SCAM CALL RECORDING" else if (res.riskScore >= 50) "SUSPICIOUS CALL RECORDING" else if (res.riskScore >= 0) "NO SCAM SIGNS HEARD (words may be missed)" else "RECORDING NOT CHECKED",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 color = resColor
@@ -323,7 +393,7 @@ fun VoiceCallGuardScreen(
                                         }
                                     }
                                     CalmBadge(
-                                        text = res.severity,
+                                        text = if (res.severity == "SAFE") "NO WARNING" else res.severity,
                                         containerColor = resColor.copy(alpha = 0.2f),
                                         contentColor = resColor
                                     )

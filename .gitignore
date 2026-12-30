@@ -9,3 +9,5 @@ __pycache__/
 build/
 local.properties
 .idea/
+
+android-app/app/src/main/assets/model-*/
