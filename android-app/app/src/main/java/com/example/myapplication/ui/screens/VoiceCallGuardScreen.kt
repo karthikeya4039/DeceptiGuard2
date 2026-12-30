@@ -496,10 +496,7 @@ fun VoiceCallGuardScreen(
                         value = callTranscriptNotes,
                         onValueChange = {
                             callTranscriptNotes = it
-                            if (it.isBlank()) {
-                                assessment = null
-                                uiState = CallGuardUiState.READY
-                            }
+                            assessment = null; uiState = CallGuardUiState.READY
                         },
                         label = { Text("Call Transcript / Notes") },
                         placeholder = { Text("e.g. Caller claims customs officer and demands immediate OTP or AnyDesk access...") },
