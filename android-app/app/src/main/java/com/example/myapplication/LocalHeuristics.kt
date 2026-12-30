@@ -37,7 +37,7 @@ object LocalHeuristics {
         "cashback", "cashbacks", "lottery", "lotteries", "prize", "prizes",
         "won rs", "won", "winner", "winners", "reward", "rewards",
         "refund of rs", "refunds of rs", "claim reward", "claim rewards",
-        "claim", "claims", "free gift", "free gifts"
+        "claim your", "claim now", "free gift", "free gifts"
     )
     private val PAYMENT = listOf(
         "pay now", "pay fee", "pay fees", "processing fee", "processing fees",

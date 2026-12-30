@@ -17,7 +17,7 @@ class ReviewCasesTest {
             "Electricity Notice: Dear user aapka power supply aaj raat cut hoga. Immediately contact electricity officer at 9123456789."
         )
         val genuine = listOf(
-            "Official Paytm portal: Visit https://paytm.com for recharges and bill payments.",
+            "Your insurance claim has been received.", "Official Paytm portal: Visit https://paytm.com for recharges and bill payments.",
             "Download PhonePe app from official site https://phonepe.com or app store."
         )
 
