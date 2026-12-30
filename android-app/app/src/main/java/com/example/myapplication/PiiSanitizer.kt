@@ -22,7 +22,7 @@ object PiiSanitizer {
     private val ACCOUNT_REGEX = Regex("\\b\\d{9,18}\\b")
     private val OTP_DIGITS = Regex("\\b\\d{4,8}\\b")
     private val OTP_CONTEXT = Regex(
-        "(?i)\\b(?:otp|one[- ]time|passcode|password|verification|cvv|pin|code)\\b"
+        "(?i)\\b(?:otp|one[- ]time|one[- ]time[- ]password|passcode|password|verification|cvv|pin|code)\\b|ओटीपी|ओ\\.टी\\.पी|पिन|पासवर्ड|कोड"
     )
 
     fun sanitize(rawText: String): String {

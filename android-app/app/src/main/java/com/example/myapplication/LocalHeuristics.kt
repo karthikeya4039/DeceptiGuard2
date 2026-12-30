@@ -47,26 +47,27 @@ object LocalHeuristics {
 
     private val DIGITAL_ARREST_AUTHORITY = listOf(
         "cbi", "police", "crime branch", "cyber crime", "cyber cell", "ed",
-        "enforcement directorate", "narcotics", "customs", "court", "warrant"
-    )
-    private val DIGITAL_ARREST_THREAT = listOf(
-        "arrest", "jail", "warrant", "seizure", "illegal", "money laundering", "drugs", "custody"
+        "enforcement directorate", "narcotics", "customs", "court", "warrant",
+        "सीबीआई", "पुलिस", "साइबर सेल", "कोर्ट", "न्यायालय"
     )
     private val DIGITAL_ARREST_DEMAND = listOf(
         "video call", "skype", "stay on call", "do not disconnect", "pay fine",
-        "transfer money", "virtual court", "[redacted_phone]", "call"
+        "transfer money", "virtual court", "वीडियो कॉल", "स्काइप", "कॉल न काटें",
+        "कॉल पर रहें", "जुर्माना भरें", "पैसे ट्रांसफर करें", "वर्चुअल कोर्ट"
     )
 
     private val ELECTRICITY_UTILITY = listOf(
         "electricity", "power supply", "power line", "power cut", "electricity bill",
-        "eb bill", "mseb", "bescom", "tneb", "pvvnl", "electricity officer", "bses", "dhbvn"
+        "eb bill", "mseb", "bescom", "tneb", "pvvnl", "electricity officer", "bses", "dhbvn",
+        "bijli", "बिजली"
     )
     private val ELECTRICITY_THREAT = listOf(
         "cut tonight", "will be disconnected", "supply cutting", "line disconnected",
-        "unpaid bill order", "blackout", "disconnected at", "cutting tonight", "cutting"
+        "unpaid bill order", "blackout", "disconnected at", "cutting tonight", "cutting",
+        "cut hoga", "kat jayega", "काट दी जाएगी"
     )
     private val ELECTRICITY_ACTION = listOf(
-        "[redacted_phone]", "http://", "https://", ".apk", "pay", "contact", "call"
+        "[redacted_phone]", "http://", "https://", ".apk", "pay", "contact", "call", "कॉल करें"
     )
 
     private val SAFE_WARNING = Regex(
@@ -155,9 +156,9 @@ object LocalHeuristics {
         val hostParts = host.split('.')
         for (part in hostParts) {
             for (brand in LONG_BRANDS) {
-                if (part != brand && part.length >= 5) {
+                if (part != brand && part.length >= 6) {
                     val dist = levenshteinDistance(part, brand)
-                    if (dist in 1..2) return true
+                    if (dist <= 1) return true
                 }
             }
             for (homo in SHORT_HOMOGLYPHS) {
@@ -215,32 +216,23 @@ object LocalHeuristics {
 
         val strippedForRules = SAFE_WARNING.replace(lower, " ")
 
-        // 1. Digital Arrest Check
+        // 1. Digital Arrest Check (Requires BOTH Authority Claim AND Demand)
         val daAuthority = DIGITAL_ARREST_AUTHORITY.any { containsTerm(strippedForRules, it) }
-        val daThreat = DIGITAL_ARREST_THREAT.any { containsTerm(strippedForRules, it) }
         val daDemand = DIGITAL_ARREST_DEMAND.any { containsTerm(strippedForRules, it) }
-        val daCount = (if (daAuthority) 1 else 0) + (if (daThreat) 1 else 0) + (if (daDemand) 1 else 0)
 
-        if (daCount == 3) {
+        if (daAuthority && daDemand) {
             score += 65
-            reasons += "Combines law enforcement authority claims, arrest threats, and video call or payment demands (Digital Arrest Scam)"
-        } else if (daCount == 2) {
-            score += 35
-            reasons += "Combines authority claims with threat or demand indicators"
+            reasons += "Combines law enforcement authority claims with video call or payment demands (Digital Arrest Scam)"
         }
 
-        // 2. Electricity Disconnection Check
+        // 2. Electricity Disconnection Check (Requires Utility + Threat + Action)
         val elUtility = ELECTRICITY_UTILITY.any { containsTerm(strippedForRules, it) }
         val elThreat = ELECTRICITY_THREAT.any { containsTerm(strippedForRules, it) }
         val elAction = ELECTRICITY_ACTION.any { containsTerm(strippedForRules, it) }
-        val elCount = (if (elUtility) 1 else 0) + (if (elThreat) 1 else 0) + (if (elAction) 1 else 0)
 
-        if (elCount == 3) {
+        if (elUtility && elThreat && elAction) {
             score += 65
             reasons += "Combines urgent electricity disconnection threats with a phone number, link, or payment request"
-        } else if (elCount == 2) {
-            score += 35
-            reasons += "Combines electricity utility terms with disconnection threat or action"
         }
 
         // 3. Multilingual OTP Theft Check
@@ -250,10 +242,12 @@ object LocalHeuristics {
             val hasAccThreat = ACCOUNT_THREAT_TERMS.any { containsTerm(lower, it) }
             val hasAuthClaim = AUTHORITY_TERMS.any { containsTerm(lower, it) }
             val hasUrgency = urgency.isNotEmpty()
+            val hasPhone = containsTerm(lower, "[redacted_phone]")
+            val hasLink = PiiSanitizer.extractUrls(lower).isNotEmpty()
 
-            if (hasAccThreat || hasAuthClaim || hasUrgency) {
+            if (hasAccThreat || hasAuthClaim || hasUrgency || hasPhone || hasLink) {
                 score += 65
-                reasons += "Combines an OTP request with account threat, authority claim, or urgency"
+                reasons += "Combines an OTP request with account threat, authority claim, urgency, phone number, or link"
             } else {
                 score += 40
                 reasons += "Asks the recipient to share or disclose a sensitive credential (OTP/PIN)"

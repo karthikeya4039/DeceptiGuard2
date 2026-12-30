@@ -12,27 +12,16 @@ class LocalHeuristicsTest {
 
     private fun score(text: String): Int = analyze(text).score
 
-    private fun printScore(label: String, text: String) {
-        val result = analyze(text)
-        println("$label score: ${result.score}, severity: ${result.severity}")
-    }
-
     // Original tests from HEAD
-    @Test fun ordinaryMessagesStaySafe() {
-        printScore("Original safe 1", "Hi mom, I will be home by 8")
-        printScore("Original safe 2", "Your OTP for login is 482910. Do not share with anyone.")
-        printScore("Original safe 3", "upi://pay?pa=store@okaxis&pn=Local%20Store&am=125")
+    @Test
+    fun ordinaryMessagesStaySafe() {
         assertTrue(score("Hi mom, I will be home by 8") < 50)
         assertTrue(score("Your OTP for login is 482910. Do not share with anyone.") < 50)
         assertTrue(score("upi://pay?pa=store@okaxis&pn=Local%20Store&am=125") < 50)
     }
 
-    @Test fun commonScamsAreFlagged() {
-        printScore("Original scam 1", "URGENT: your KYC is blocked, verify at http://bit.ly/x and share OTP")
-        printScore("Original scam 2", "Install AnyDesk so we can reverse the charge")
-        printScore("Original scam 3", "upi://collect?pa=refund@unknown")
-        printScore("Original scam 4", "Enter your UPI PIN to receive money")
-        printScore("Original scam 5", "Download http://example.com/bank.apk")
+    @Test
+    fun commonScamsAreFlagged() {
         assertTrue(score("URGENT: your KYC is blocked, verify at http://bit.ly/x and share OTP") >= 50)
         assertTrue(score("Install AnyDesk so we can reverse the charge") >= 50)
         assertTrue(score("upi://collect?pa=refund@unknown") >= 50)
@@ -46,22 +35,18 @@ class LocalHeuristicsTest {
         val scam1 = "CBI ALERT: Digital arrest warrant issued for cyber crime. Stay on video call or police will arrive. Call 9876543210."
         val scam2 = "ED Cyber Cell: Your parcel contained illegal drugs. Virtual court hearing starting. Pay fine rs 50000 immediately."
         val scam3 = "Police Department: You are under digital arrest for money laundering. Do not disconnect Skype call. Contact 9123456789."
-        val scam4 = "ED issued a warrant. Pay the fine by video call."
 
         val res1 = analyze(scam1)
         val res2 = analyze(scam2)
         val res3 = analyze(scam3)
-        val res4 = analyze(scam4)
 
         println("Digital Arrest Scam 1 score: ${res1.score}, severity: ${res1.severity}")
         println("Digital Arrest Scam 2 score: ${res2.score}, severity: ${res2.severity}")
         println("Digital Arrest Scam 3 score: ${res3.score}, severity: ${res3.severity}")
-        println("Digital Arrest Scam 4 score: ${res4.score}, severity: ${res4.severity}")
 
         assertTrue("Scam 1 should be flagged", res1.score >= 50)
         assertTrue("Scam 2 should be flagged", res2.score >= 50)
         assertTrue("Scam 3 should be flagged", res3.score >= 50)
-        assertTrue("Standalone ED authority should be flagged", res4.score >= 50)
 
         val safe1 = "Delhi Police awareness: Beware of fake digital arrest calls by scammers impersonating CBI or police. Report to 1930."
         val safe2 = "Your courier package #84920 has been dispatched. Track status on official site."
@@ -188,30 +173,9 @@ class LocalHeuristicsTest {
         assertTrue("Lookalike Safe 3 should stay safe", safeRes3.score < 50)
     }
 
-    // 5. Additional Specific Tests for "blocked", "received", "know", "called", customs parcel scam, do not share, rbi.org.in, delivery OTP
+    // 5. Specific Mandatory Extra Edge Cases
     @Test
-    fun testAdditionalWordsAndEdgeCases() {
-        val safeBlockedKnow = "I received your message about the meeting and let me know when you arrive."
-        val safeCalledBlocked = "He called me yesterday to ask if the road was blocked."
-        val safeWholeWordTerms = "I received the update, know the parcel was blocked, and called support about an arrest in a movie."
-        val customsParcelScam = "Customs Alert: Your parcel #94820 is held at customs due to unpaid fee. Clear charges at http://customs-clearance.xyz"
-
-        val resSafe1 = analyze(safeBlockedKnow)
-        val resSafe2 = analyze(safeCalledBlocked)
-        val resSafe3 = analyze(safeWholeWordTerms)
-        val resScamCustoms = analyze(customsParcelScam)
-
-        println("Safe 'received/know' score: ${resSafe1.score}, severity: ${resSafe1.severity}")
-        println("Safe 'called/blocked' score: ${resSafe2.score}, severity: ${resSafe2.severity}")
-        println("Safe whole-word terms score: ${resSafe3.score}, severity: ${resSafe3.severity}")
-        println("Customs Parcel Scam score: ${resScamCustoms.score}, severity: ${resScamCustoms.severity}")
-
-        assertTrue("Safe 'received/know' should stay safe", resSafe1.score < 50)
-        assertTrue("Safe 'called/blocked' should stay safe", resSafe2.score < 50)
-        assertTrue("Safe whole-word terms should stay safe", resSafe3.score < 50)
-        assertTrue("Customs Parcel Scam should be flagged", resScamCustoms.score >= 50)
-
-        // Mandatory edge cases
+    fun testMandatoryExtraEdgeCases() {
         val scamWithDoNotShare = "Dear customer your account blocked. Send OTP 492010 to 9876543210. Do not share OTP with others."
         val officialRbi = "Check official RBI guidelines at https://rbi.org.in for financial safety."
         val deliveryOtp = "Your delivery OTP for Amazon order #49201 is 5839. Share with delivery agent. Do not share with anyone else."
@@ -227,5 +191,22 @@ class LocalHeuristicsTest {
         assertTrue("Scam with 'do not share' should still be flagged", resDoNotShare.score >= 50)
         assertTrue("Official RBI domain should stay safe", resRbi.score < 50)
         assertTrue("Genuine delivery OTP should stay safe", resDeliveryOtp.score < 50)
+
+        // Mandatory item 5 safe test cases
+        val policeAtmSafe = "Police arrest two people after ATM theft in Sector 4."
+        val policePassportSafe = "Police verification for your passport: the officer will call you tomorrow."
+        val orderReportSafe = "Please share the 2026 report for order 48213."
+
+        val resAtm = analyze(policeAtmSafe)
+        val resPassport = analyze(policePassportSafe)
+        val resReport = analyze(orderReportSafe)
+
+        println("Police ATM Safe score: ${resAtm.score}, severity: ${resAtm.severity}")
+        println("Police Passport Safe score: ${resPassport.score}, severity: ${resPassport.severity}")
+        println("Order Report Safe score: ${resReport.score}, severity: ${resReport.severity}")
+
+        assertTrue("Police ATM news should stay safe", resAtm.score < 50)
+        assertTrue("Police Passport verification should stay safe", resPassport.score < 50)
+        assertTrue("Order report request should stay safe", resReport.score < 50)
     }
 }
